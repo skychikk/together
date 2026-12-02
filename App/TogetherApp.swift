@@ -13,7 +13,9 @@ struct TogetherApp: App {
                 CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }
                 TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }
                 CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }
+                NavigationStack { PairVoice() }.tabItem { Label("Голос", systemImage: "waveform") }
             }
+            .onAppear { PairSpace.prepareDevice() }
             .environmentObject(store)
             .tint(.pink)
             .fullScreenCover(isPresented: Binding(
