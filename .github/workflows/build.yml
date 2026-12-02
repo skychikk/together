@@ -1,0 +1,35 @@
+# Собирает Together.ipa на Mac-машине GitHub. Результат: вкладка Actions → последний запуск → Artifacts.
+name: Build IPA
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Проверка математики счётчика
+        run: swiftc Shared/Together.swift Tests/main.swift -o check && ./check
+
+      - name: Генерация Xcode-проекта
+        run: brew install xcodegen && xcodegen generate
+
+      - name: Сборка без подписи
+        run: |
+          xcodebuild -project Together.xcodeproj -target Together -configuration Release \
+            -sdk iphoneos CODE_SIGNING_ALLOWED=NO build
+
+      - name: Упаковка в .ipa
+        run: |
+          APP=build/Release-iphoneos/Together.app
+          # Временная подпись "-" только чтобы вшить App Group; Sideloadly переподпишет своим Apple ID.
+          codesign -f -s - --entitlements Widget/TogetherWidget.entitlements "$APP/PlugIns/TogetherWidget.appex"
+          codesign -f -s - --entitlements App/Together.entitlements "$APP"
+          mkdir Payload && cp -R "$APP" Payload/ && zip -qr Together.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Together-ipa
+          path: Together.ipa

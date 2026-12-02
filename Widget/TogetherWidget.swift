@@ -1,0 +1,64 @@
+import WidgetKit
+import SwiftUI
+
+struct Entry: TimelineEntry { let date: Date }
+
+struct Provider: TimelineProvider {
+    func placeholder(in context: Context) -> Entry { Entry(date: .now) }
+    func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: .now)) }
+    func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
+        // Счётчик меняется раз в сутки — обновляемся в полночь.
+        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400))
+        completion(Timeline(entries: [Entry(date: .now)], policy: .after(midnight)))
+    }
+}
+
+struct TogetherWidgetView: View {
+    @Environment(\.widgetFamily) private var family
+    let entry: Entry
+
+    var body: some View {
+        let start = Store.defaults.object(forKey: "start") as? Date
+        VStack(alignment: .leading, spacing: 2) {
+            if let start {
+                let total = Together.parts(from: start, to: entry.date).total
+                Text("❤️ вместе").font(.caption.bold())
+                Text("\(total)")
+                    .font(.system(size: 40, weight: .bold, design: .rounded))
+                    .minimumScaleFactor(0.5)
+                Text(Together.word(total, "день", "дня", "дней")).font(.caption)
+                if family == .systemMedium {
+                    let m = Together.nextMilestone(from: start, now: entry.date)
+                    Text("До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))")
+                        .font(.caption2).padding(.top, 4)
+                }
+            } else if Store.groupDir == nil {
+                // Подсказка для диагностики: подпись при установке потеряла App Group.
+                Text("Виджет не видит данные приложения (App Group)").font(.caption)
+            } else {
+                Text("Открой приложение и укажи дату ❤️").font(.caption)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .foregroundStyle(.white)
+        .shadow(radius: 3)
+        .containerBackground(for: .widget) {
+            if let img = Store.widgetPhoto(now: entry.date) {
+                Image(uiImage: img).resizable().scaledToFill()
+                    .overlay(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+            } else {
+                LinearGradient(colors: [.pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
+    }
+}
+
+@main
+struct TogetherWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "TogetherWidget", provider: Provider()) { TogetherWidgetView(entry: $0) }
+            .configurationDisplayName("Мы вместе")
+            .description("Сколько дней вы вместе и ваше фото")
+            .supportedFamilies([.systemSmall, .systemMedium])
+    }
+}

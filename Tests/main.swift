@@ -1,0 +1,23 @@
+import Foundation
+
+// Проверка математики счётчика. Запускается в облаке перед сборкой.
+var cal = Calendar(identifier: .gregorian)
+cal.timeZone = TimeZone(identifier: "UTC")!
+func d(_ y: Int, _ m: Int, _ day: Int) -> Date { cal.date(from: DateComponents(year: y, month: m, day: day))! }
+
+assert(Together.word(1, "год", "года", "лет") == "год")
+assert(Together.word(11, "год", "года", "лет") == "лет")
+assert(Together.word(22, "год", "года", "лет") == "года")
+assert(Together.word(105, "год", "года", "лет") == "лет")
+
+let p = Together.parts(from: d(2024, 1, 15), to: d(2025, 3, 20), cal: cal)
+assert(p.years == 1 && p.months == 2 && p.days == 5 && p.total == 430, "\(p)")
+assert(Together.longText(from: d(2024, 1, 15), to: d(2025, 3, 20), cal: cal) == "1 год 2 месяца 5 дней")
+assert(Together.longText(from: d(2025, 3, 20), to: d(2025, 3, 20), cal: cal) == "Сегодня ваш первый день ❤️")
+
+let m = Together.nextMilestone(from: d(2024, 1, 15), now: d(2025, 3, 20), cal: cal)
+assert(m.title == "500 дней вместе" && m.daysLeft == 70, "\(m)")
+let m2 = Together.nextMilestone(from: d(2024, 1, 15), now: d(2025, 12, 20), cal: cal)
+assert(m2.title == "2 года вместе" && m2.daysLeft == 26, "\(m2)")
+
+print("Counter math OK")

@@ -1,0 +1,8 @@
+Together.xcodeproj/
+build/
+Payload/
+*.ipa
+App/Info.plist
+App/Together.entitlements
+Widget/Info.plist
+Widget/TogetherWidget.entitlements
