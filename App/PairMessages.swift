@@ -3,11 +3,12 @@ import SwiftUI
 import UIKit
 
 enum PairComposeKind: String, CaseIterable, Identifiable {
-    case letter, photo, drawing
+    case letter, photo, drawing, secret
     var id: String { rawValue }
     var title: String {
         switch self {
         case .letter: return "Любовная записка"
+        case .secret: return "Секретное послание"
         case .photo: return "Фото"
         case .drawing: return "Рисунок"
         }
@@ -16,6 +17,7 @@ enum PairComposeKind: String, CaseIterable, Identifiable {
     var image: String {
         switch self {
         case .letter: return "envelope.fill"
+        case .secret: return "envelope.badge.fill"
         case .photo: return "photo"
         case .drawing: return "scribble"
         }
@@ -28,6 +30,8 @@ struct PairMessages: View {
     @Environment(\.scenePhase) private var phase
     @State private var entries: [PairSpace.Item] = []
     @State private var composer: PairComposeKind?
+    @State private var showPaired = false
+    @State private var revealed: Set<UUID> = []
     @State private var attachment: MessagePhoto?
     @State private var lastBuzz: UUID?
     @State private var error: String?
@@ -44,6 +48,9 @@ struct PairMessages: View {
                 ContentUnavailableView("Подключи партнёра", systemImage: "person.2",
                     description: Text("Открой окно «Пара» на вкладке «Мы»."))
             } else {
+                Section {
+                    NavigationLink { PairTogetherNow() } label: { Label("Сейчас вдвоём", systemImage: "heart.circle") }
+                }
                 Section("Ответить касанием") {
                     HStack {
                         sendButton("Сердце", "💗", "heart")
@@ -58,7 +65,9 @@ struct PairMessages: View {
                     ForEach(entries) { entry in
                         VStack(alignment: .leading, spacing: 6) {
                             Text(entry.title).font(.headline)
-                            if !entry.body.isEmpty { Text(entry.body) }
+                            if entry.kind == "signal_secret" && !entry.mine && !revealed.contains(entry.id) {
+                                Button("Открыть секретное послание") { revealed.insert(entry.id) }.buttonStyle(.borderless)
+                            } else if !entry.body.isEmpty { Text(entry.body) }
                             Text(entry.mine ? "Ты" : entry.name.isEmpty ? "Партнёр" : entry.name)
                                 .font(.caption).foregroundStyle(.secondary)
                             if entry.attachment {
@@ -72,6 +81,7 @@ struct PairMessages: View {
             }
         }
         .navigationTitle("Послания")
+        .navigationDestination(isPresented: $showPaired) { PairTogetherNow() }
         .toolbar {
             if store.pair != nil {
                 Menu {
@@ -87,11 +97,13 @@ struct PairMessages: View {
         }
         .onChange(of: fromWidget, initial: true) { _, event in
             guard let event else { return }
-            if store.pair != nil { composer = PairComposeKind(rawValue: event) }
+            if event == "paired" { showPaired = true }
+            else if store.pair != nil { composer = PairComposeKind(rawValue: event) }
             fromWidget = nil
         }
         .task(id: store.pair) {
             entries = []
+            revealed = []
             lastBuzz = nil
             await refresh(report: true)
             while !Task.isCancelled {
@@ -177,7 +189,7 @@ private struct PairMessageComposer: View {
                 if let data, let image = UIImage(data: data) {
                     Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180)
                 }
-                TextField(kind == .letter ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
+                TextField(kind == .letter || kind == .secret ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
                     .lineLimit(3...8)
                 if loading || busy { ProgressView() }
                 if let error { Text(error).foregroundStyle(.red) }
@@ -206,7 +218,7 @@ private struct PairMessageComposer: View {
     }
 
     private var ready: Bool {
-        kind == .letter ? !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : data != nil
+        kind == .letter || kind == .secret ? !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : data != nil
     }
 
     private func send() {

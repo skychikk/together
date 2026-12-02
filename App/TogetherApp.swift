@@ -23,7 +23,11 @@ struct TogetherApp: App {
             .onOpenURL { url in
                 guard url.scheme == "together-couple", let action = url.host else { return }
                 if action == "voice" { activeTab = 3 }
-                if PairComposeKind(rawValue: action) != nil { widgetMessage = action; activeTab = 4 }
+                if action == "messages" { activeTab = 4 }
+                if action == "paired" || PairComposeKind(rawValue: action) != nil {
+                    widgetMessage = action
+                    activeTab = 4
+                }
             }
             .environmentObject(store)
             .tint(.pink)
