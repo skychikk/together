@@ -8,7 +8,7 @@ settings:
   base:
     SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "1.0"
-    CURRENT_PROJECT_VERSION: "3"
+    CURRENT_PROJECT_VERSION: "4"
     TARGETED_DEVICE_FAMILY: "1"
 targets:
   Together:
@@ -19,10 +19,12 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.vlad.together
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: [MintHearts, BerryLetters]
     info:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Мы
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleDevelopmentRegion: ru
         UILaunchScreen: {}
         NSMicrophoneUsageDescription: Микрофон нужен для записи голосовых посланий партнёру.
@@ -43,6 +45,7 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Мы
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         NSExtension:
           NSExtensionPointIdentifier: com.apple.widgetkit-extension
     entitlements:
