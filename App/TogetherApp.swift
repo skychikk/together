@@ -4,18 +4,27 @@ import PhotosUI
 @main
 struct TogetherApp: App {
     @StateObject private var store = Store()
+    @State private var activeTab = 0
+    @State private var widgetMessage: String?
     @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            TabView {
-                CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }
-                TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }
-                CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }
-                NavigationStack { PairVoice() }.tabItem { Label("Голос", systemImage: "waveform") }
+            TabView(selection: $activeTab) {
+                CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }.tag(0)
+                TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }.tag(1)
+                CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }.tag(2)
+                NavigationStack { PairVoice() }.tabItem { Label("Голос", systemImage: "waveform") }.tag(3)
+                NavigationStack { PairMessages(fromWidget: $widgetMessage) }
+                    .tabItem { Label("Послания", systemImage: "envelope") }.tag(4)
             }
             .onAppear { PairSpace.prepareDevice() }
+            .onOpenURL { url in
+                guard url.scheme == "together-couple", let action = url.host else { return }
+                if action == "voice" { activeTab = 3 }
+                if PairComposeKind(rawValue: action) != nil { widgetMessage = action; activeTab = 4 }
+            }
             .environmentObject(store)
             .tint(.pink)
             .fullScreenCover(isPresented: Binding(
