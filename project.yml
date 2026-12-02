@@ -31,6 +31,7 @@ targets:
           - CFBundleTypeRole: Editor
             CFBundleURLSchemes: [together-couple]
         NSMicrophoneUsageDescription: Микрофон нужен для записи голосовых посланий партнёру.
+        NSLocationWhenInUseUsageDescription: Чтобы показать партнёру расстояние между вами, город и погоду. Место округляется примерно до километра.
     entitlements:
       path: App/Together.entitlements
       properties:

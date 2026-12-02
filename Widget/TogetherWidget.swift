@@ -61,6 +61,9 @@ struct TogetherWidgetView: View {
                 } else {
                     Text("❤️ Укажи дату в приложении").font(.headline)
                 }
+                if let meeting = Feelings.meetingText(now: entry.date) {
+                    Text("✈️ До встречи: \(meeting)")
+                }
                 if let mood = Moods.today(Thoughts.partnerRole, now: entry.date) {
                     Text("\(Thoughts.pronoun): \(mood.emoji) \(mood.text(for: Thoughts.partnerRole))")
                 }
@@ -99,7 +102,17 @@ struct TogetherWidgetView: View {
                     .font(.system(size: 40, weight: .bold, design: .rounded))
                     .minimumScaleFactor(0.5)
                 Text(Together.word(total, "день", "дня", "дней")).font(.caption)
+                let anniversary = Together.nextAnniversary(of: start, now: entry.date)
+                Text(anniversary.daysLeft == 0 ? "💍 годовщина сегодня!" : "💍 годовщина через \(anniversary.daysLeft) д")
+                    .font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
                 if family == .systemMedium {
+                    let info = [Feelings.status("partner")?.text(for: Thoughts.partnerRole),
+                                Feelings.energy("partner", now: entry.date).map { "⚡️ \($0)/5" },
+                                Feelings.distanceText.map { "📍 \($0)" }].compactMap { $0 }
+                    if !info.isEmpty {
+                        Text(verbatim: "\(Thoughts.pronoun): " + info.joined(separator: " · "))
+                            .font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7).padding(.top, 4)
+                    }
                     if let note = DayNotes.today(Thoughts.partnerRole, now: entry.date) {
                         Text("✉️ «\(note)»").font(.caption2).lineLimit(2).padding(.top, 4)
                     }
@@ -137,5 +150,34 @@ struct TogetherWidget: Widget {
             .configurationDisplayName("Мы вместе")
             .description("Сколько дней вы вместе и ваше фото")
             .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+/// Маленький виджет: сколько осталось до встречи.
+struct MeetingWidget: Widget {
+    var body: some WidgetConfiguration {
+        StaticConfiguration(kind: "MeetingWidget", provider: Provider()) { entry in
+            VStack(alignment: .leading, spacing: 2) {
+                Image(systemName: "airplane.departure").font(.title3)
+                Spacer()
+                Text("до встречи").font(.caption.bold())
+                Text(verbatim: Feelings.meetingText(now: entry.date) ?? "—")
+                    .font(.system(size: 26, weight: .bold, design: .rounded))
+                    .lineLimit(1).minimumScaleFactor(0.5)
+                if let date = Feelings.meeting, date > entry.date {
+                    Text(date.formatted(.dateTime.day().month().hour().minute())).font(.caption2)
+                } else {
+                    Text("Назначь в приложении 💕").font(.caption2)
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .foregroundStyle(.white)
+            .containerBackground(for: .widget) {
+                LinearGradient(colors: [Theme.current.accent, Theme.current.second], startPoint: .topLeading, endPoint: .bottomTrailing)
+            }
+        }
+        .configurationDisplayName("До встречи")
+        .description("Сколько осталось до вашей встречи")
+        .supportedFamilies([.systemSmall])
     }
 }

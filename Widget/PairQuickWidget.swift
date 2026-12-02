@@ -96,6 +96,7 @@ struct PairQuickWidget: Widget {
 struct TogetherWidgets: WidgetBundle {
     var body: some Widget {
         TogetherWidget()
+        MeetingWidget()
         PairQuickWidget()
         PairWallpaperWidget()
     }

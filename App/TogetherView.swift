@@ -1,35 +1,55 @@
 import SwiftUI
 
-/// Вкладка «Вместе»: записка дня, вопрос дня, важные даты.
+/// Вкладка «Вместе»: поддержка, статус, комплименты, записка дня, вопрос дня, важные даты.
 struct TogetherView: View {
     @EnvironmentObject var store: Store
     @State private var note = ""
     @State private var answer = ""
+    @State private var compliment = ""
     @State private var answers: [Questions.Answer] = []
     @State private var addDate = false
     @State private var deleting: ImportantDate?
     @State private var busy = false
     @State private var error: String?
+    @State private var done: String?
+    @State private var glow = false
 
     var body: some View {
         NavigationStack {
-            Form {
-                let _ = store.cloudVersion
-                if store.pair == nil {
-                    Section { Text("Сначала подключитесь друг к другу: вкладка «Мы» → значок двух человечков.") }
-                } else if Store.role.isEmpty {
-                    Section { Text("Выбери в окне «Пара» (вкладка «Мы»), кто ты: парень или девушка.") }
+            ScrollView {
+                VStack(spacing: 14) {
+                    let _ = store.cloudVersion
+                    if store.pair == nil {
+                        hint("Сначала подключитесь друг к другу: вкладка «Мы» → значок двух человечков.")
+                    } else if Store.role.isEmpty {
+                        hint("Выбери в окне «Пара» (вкладка «Мы»), кто ты: парень или девушка.")
+                    }
+                    supportButton
+                    statusCard
+                    complimentCard
+                    noteCard
+                    questionCard
+                    datesCard
                 }
-                noteSection
-                questionSection
-                datesSection
+                .padding()
             }
             .themed()
             .navigationTitle("Вместе")
             .disabled(busy)
             .overlay { if busy { ProgressView() } }
+            .overlay(alignment: .bottom) {
+                if let done {
+                    Text(verbatim: done).font(.headline)
+                        .padding(.horizontal, 18).padding(.vertical, 12)
+                        .background(.thinMaterial, in: Capsule())
+                        .padding(.bottom, 12)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: done)
             .refreshable {
                 await store.sync()
+                _ = await Feelings.refresh()
                 await loadAnswers()
             }
             .task { await loadAnswers() }
@@ -47,49 +67,177 @@ struct TogetherView: View {
         }
     }
 
+    private func hint(_ text: String) -> some View {
+        Text(text).font(.subheadline).frame(maxWidth: .infinity, alignment: .leading).card()
+    }
+
+    private func header(_ title: String, _ trailing: String? = nil) -> some View {
+        HStack {
+            Text(title).font(.title3.bold())
+            Spacer()
+            if let trailing { Text(verbatim: trailing).font(.caption.weight(.bold)).foregroundStyle(.secondary) }
+        }
+    }
+
+    // MARK: поддержка
+
+    private var supportButton: some View {
+        Button {
+            UINotificationFeedbackGenerator().notificationOccurred(.warning)
+            run(done: "🫂 \(Thoughts.pronoun) уже знает") { try await Feelings.askSupport() }
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "hand.raised.fill")
+                    .font(.title2)
+                    .frame(width: 46, height: 46)
+                    .background(.white.opacity(0.25), in: Circle())
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("Мне нужна поддержка").font(.headline)
+                    Text("\(Thoughts.pronoun) увидит баннер и вибрацию").font(.caption.weight(.semibold)).opacity(0.9)
+                }
+                Spacer()
+            }
+            .padding(.vertical, 4)
+        }
+        .buttonStyle(CuteButtonStyle(filled: true))
+        .shadow(color: Color.love.opacity(glow ? 0.55 : 0.2), radius: glow ? 16 : 8)
+        .onAppear { withAnimation(.easeInOut(duration: 1.4).repeatForever()) { glow = true } }
+    }
+
+    // MARK: статус
+
+    private var statusCard: some View {
+        let mine = Feelings.status("mine")?.id
+        let partner = Feelings.status("partner").map { "\(Thoughts.pronoun): \($0.text(for: Thoughts.partnerRole))" }
+        return VStack(alignment: .leading, spacing: 10) {
+            header("Статус", partner)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
+                ForEach(Feelings.statuses) { status in
+                    Button {
+                        UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                        run { try await Feelings.setStatus(status) }
+                    } label: {
+                        Label(status.text(for: Store.role), systemImage: status.symbol)
+                            .font(.subheadline.weight(.bold))
+                            .lineLimit(1).minimumScaleFactor(0.8)
+                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .foregroundStyle(mine == status.id ? Color.white : Color.primary)
+                            .background(mine == status.id ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.love.opacity(0.1)),
+                                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+        .card()
+    }
+
+    // MARK: комплименты
+
+    private var complimentCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("Комплимент")
+            if let last = Store.defaults.string(forKey: "feel.compliment.partner") {
+                Text("\(Thoughts.pronoun): «\(last)»").font(.subheadline.weight(.semibold)).foregroundStyle(Color.love)
+            }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(Feelings.compliments, id: \.self) { text in
+                        Button { send(compliment: text) } label: {
+                            Text(text).font(.subheadline.weight(.semibold)).lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .frame(width: 150, height: 52, alignment: .leading)
+                        }
+                        .buttonStyle(CuteButtonStyle())
+                    }
+                }
+                .padding(.vertical, 8).padding(.horizontal, 2)
+            }
+            HStack {
+                TextField("Свой комплимент…", text: $compliment)
+                    .textFieldStyle(.roundedBorder)
+                Button {
+                    send(compliment: compliment)
+                    compliment = ""
+                } label: { Image(systemName: "paperplane.fill").frame(width: 30, height: 30) }
+                .buttonStyle(.borderedProminent)
+                .disabled(compliment.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("Отправить комплимент")
+            }
+        }
+        .card()
+    }
+
+    private func send(compliment text: String) {
+        UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        run(done: "💌 Комплимент отправлен") { try await Feelings.sendCompliment(text) }
+    }
+
     // MARK: записка дня
 
-    private var noteSection: some View {
-        Section {
+    private var noteCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("✉️ Записка дня", "до \(DayNotes.limit) символов")
             if let theirs = DayNotes.today(Thoughts.partnerRole) {
                 Text("\(Thoughts.pronoun): «\(theirs)»").font(.headline)
             } else {
                 Text("\(Thoughts.pronoun) пока ничего не \(Thoughts.partner("написал", "написала"))")
                     .foregroundStyle(.secondary)
             }
-            TextField("Твоя записка", text: $note)
-                .onChange(of: note) { _, new in
-                    if new.count > DayNotes.limit { note = String(new.prefix(DayNotes.limit)) }
-                }
-            Button("Отправить записку") {
-                let text = note
-                run {
-                    try await DayNotes.set(text)
-                    note = ""
-                }
+            HStack {
+                TextField("Твоя записка", text: $note)
+                    .textFieldStyle(.roundedBorder)
+                    .onChange(of: note) { _, new in
+                        if new.count > DayNotes.limit { note = String(new.prefix(DayNotes.limit)) }
+                    }
+                Button {
+                    let text = note
+                    run {
+                        try await DayNotes.set(text)
+                        note = ""
+                    }
+                } label: { Image(systemName: "paperplane.fill").frame(width: 30, height: 30) }
+                .buttonStyle(.borderedProminent)
+                .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
+                .accessibilityLabel("Отправить записку")
             }
-            .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
             if let mine = DayNotes.today(Store.role) {
                 Text("Ты: «\(mine)»").font(.footnote).foregroundStyle(.secondary)
             }
-        } header: {
-            Text("✉️ Записка дня")
-        } footer: {
-            Text("До \(DayNotes.limit) символов. Второй увидит её в приложении и на виджете, завтра она исчезнет.")
         }
+        .card()
     }
 
     // MARK: вопрос дня
 
-    private var questionSection: some View {
-        Section("❓ Вопрос дня") {
+    private var questionCard: some View {
+        let mine = answers.first { $0.from_role == Store.role }?.body
+        let theirs = answers.first { $0.from_role == Thoughts.partnerRole }
+        return VStack(alignment: .leading, spacing: 10) {
+            header("❓ Вопрос дня", mine != nil && theirs?.body != nil ? "оба ответили" : nil)
             Text(Questions.today()).font(.headline)
-            let mine = answers.first { $0.from_role == Store.role }?.body
-            let theirs = answers.first { $0.from_role == Thoughts.partnerRole }
             if let mine {
-                Text("Ты: \(mine)")
+                Text(mine)
+                    .padding(.horizontal, 12).padding(.vertical, 8)
+                    .background(Color.love.opacity(0.15), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            if let theirs {
+                if let body = theirs.body {
+                    Text("\(Thoughts.pronoun): \(body)")
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(Color.purple.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                } else {
+                    Text("\(Thoughts.pronoun) уже \(Thoughts.partner("ответил", "ответила")). Ответь сам(а), чтобы увидеть 🙈")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+            } else {
+                Text("\(Thoughts.pronoun) ещё не \(Thoughts.partner("ответил", "ответила"))")
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
             TextField(mine == nil ? "Твой ответ" : "Изменить ответ", text: $answer, axis: .vertical)
+                .textFieldStyle(.roundedBorder)
             Button(mine == nil ? "Ответить" : "Сохранить ответ") {
                 let text = answer
                 run {
@@ -98,56 +246,56 @@ struct TogetherView: View {
                     answers = try await Questions.load()
                 }
             }
+            .buttonStyle(CuteButtonStyle(filled: true))
             .disabled(answer.trimmingCharacters(in: .whitespaces).isEmpty)
-            if let theirs {
-                if let body = theirs.body {
-                    Text("\(Thoughts.pronoun): \(body)").foregroundStyle(.love)
-                } else {
-                    Text("\(Thoughts.pronoun) уже \(Thoughts.partner("ответил", "ответила")). Ответь сам(а), чтобы увидеть 🙈")
-                        .foregroundStyle(.secondary)
-                }
-            } else {
-                Text("\(Thoughts.pronoun) ещё не \(Thoughts.partner("ответил", "ответила"))")
-                    .foregroundStyle(.secondary)
-            }
         }
+        .card()
     }
 
     // MARK: важные даты
 
-    private var datesSection: some View {
-        Section("📅 Важные даты") {
+    private var datesCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("📅 Важные даты")
             ForEach(ImportantDates.all) { d in
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(d.title)
+                        Text(d.title).font(.subheadline.weight(.semibold))
                         if let date = d.date {
                             Text(date.formatted(date: .long, time: .omitted))
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     Spacer()
-                    Text(ImportantDates.label(d)).font(.caption).foregroundStyle(.love)
+                    Text(ImportantDates.label(d)).font(.caption.weight(.bold)).foregroundStyle(.love)
                         .multilineTextAlignment(.trailing)
+                    Button { deleting = d } label: { Image(systemName: "trash").foregroundStyle(.secondary) }
+                        .buttonStyle(.borderless)
+                        .accessibilityLabel("Удалить")
                 }
-                .swipeActions {
-                    Button("Удалить", role: .destructive) { deleting = d }
-                }
+                .padding(.vertical, 2)
             }
-            Button { addDate = true } label: { Label("Добавить дату", systemImage: "plus") }
+            Button { addDate = true } label: { Label("Добавить дату", systemImage: "plus").frame(maxWidth: .infinity) }
+                .buttonStyle(CuteButtonStyle())
         }
+        .card()
     }
 
     private func loadAnswers() async {
         if let list = try? await Questions.load() { answers = list }
     }
 
-    private func run(_ action: @escaping () async throws -> Void) {
+    private func run(done message: String? = nil, _ action: @escaping () async throws -> Void) {
         busy = true
         Task {
             do {
                 try await action()
                 store.cloudVersion += 1
+                if let message {
+                    done = message
+                    try? await Task.sleep(for: .seconds(2))
+                    if done == message { done = nil }
+                }
             } catch {
                 self.error = error.localizedDescription
             }
