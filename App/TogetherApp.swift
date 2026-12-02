@@ -79,10 +79,20 @@ struct PairView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @State private var confirmLeave = false
+    // Роль хранится только на этом телефоне: у каждого из пары своя.
+    @AppStorage("role", store: Store.defaults) private var role = ""
 
     var body: some View {
         NavigationStack {
             Form {
+                Section("Я в паре") {
+                    Picker("Я в паре", selection: $role) {
+                        Text("Парень").tag("boy")
+                        Text("Девушка").tag("girl")
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
+                }
                 if let pair = store.pair {
                     Section {
                         Text(pair).font(.footnote.monospaced()).textSelection(.enabled)
