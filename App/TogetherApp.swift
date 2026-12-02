@@ -3,45 +3,63 @@ import PhotosUI
 
 @main
 struct TogetherApp: App {
+    @StateObject private var account = TogetherAccount()
+    @Environment(\.scenePhase) private var scenePhase
+
+    var body: some Scene {
+        WindowGroup {
+            TogetherHome()
+                .id(account.scope)
+                .environmentObject(account)
+                .task {
+                    await account.restore()
+                    while !Task.isCancelled {
+                        if scenePhase == .active { await account.sync() }
+                        do { try await Task.sleep(for: .seconds(25)) } catch { break }
+                    }
+                }
+        }
+    }
+}
+
+private struct TogetherHome: View {
     @StateObject private var store = Store()
     @State private var activeTab = 0
     @State private var widgetMessage: String?
     @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
-    var body: some Scene {
-        WindowGroup {
-            TabView(selection: $activeTab) {
-                CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }.tag(0)
-                TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }.tag(1)
-                CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }.tag(2)
-                NavigationStack { PairVoice() }.tabItem { Label("Голос", systemImage: "waveform") }.tag(3)
-                NavigationStack { PairMessages(fromWidget: $widgetMessage) }
-                    .tabItem { Label("Послания", systemImage: "envelope") }.tag(4)
+    var body: some View {
+        TabView(selection: $activeTab) {
+            CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }.tag(0)
+            TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }.tag(1)
+            CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }.tag(2)
+            NavigationStack { PairVoice() }.tabItem { Label("Голос", systemImage: "waveform") }.tag(3)
+            NavigationStack { PairMessages(fromWidget: $widgetMessage) }
+                .tabItem { Label("Послания", systemImage: "envelope") }.tag(4)
+        }
+        .onAppear { PairSpace.prepareDevice() }
+        .onOpenURL { url in
+            guard url.scheme == "together-couple", let action = url.host else { return }
+            if action == "voice" { activeTab = 3 }
+            if action == "messages" { activeTab = 4 }
+            if action == "paired" || PairComposeKind(rawValue: action) != nil {
+                widgetMessage = action
+                activeTab = 4
             }
-            .onAppear { PairSpace.prepareDevice() }
-            .onOpenURL { url in
-                guard url.scheme == "together-couple", let action = url.host else { return }
-                if action == "voice" { activeTab = 3 }
-                if action == "messages" { activeTab = 4 }
-                if action == "paired" || PairComposeKind(rawValue: action) != nil {
-                    widgetMessage = action
-                    activeTab = 4
-                }
-            }
-            .environmentObject(store)
-            .tint(.pink)
-            .fullScreenCover(isPresented: Binding(
-                get: { profileName.isEmpty }, set: { _ in }
-            )) {
-                PairProfile(firstRun: true)
-                    .interactiveDismissDisabled()
-                    .tint(.pink)
-            }
-            // Каждый раз, когда приложение открывают, подтягиваем изменения второго телефона.
-            .onChange(of: scenePhase, initial: true) { _, phase in
-                if phase == .active { Task { await store.sync() } }
-            }
+        }
+        .environmentObject(store)
+        .tint(.pink)
+        .fullScreenCover(isPresented: Binding(
+            get: { profileName.isEmpty }, set: { _ in }
+        )) {
+            PairProfile(firstRun: true)
+                .interactiveDismissDisabled()
+                .tint(.pink)
+        }
+        // Каждый раз, когда приложение открывают, подтягиваем изменения второго телефона.
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            if phase == .active { Task { await store.sync() } }
         }
     }
 }
@@ -53,6 +71,7 @@ struct CounterView: View {
     @State private var showPair = false
     @State private var showProfile = false
     @State private var showIcons = false
+    @State private var showAccount = false
     @State private var sent: String?
     @State private var sending = false
     @State private var error: String?
@@ -96,8 +115,11 @@ struct CounterView: View {
             .padding()
             .navigationTitle("Мы")
             .toolbar {
-                Button { showIcons = true } label: { Label("Иконка приложения", systemImage: "paintpalette") }
-                Button { showProfile = true } label: { Label("Мой профиль", systemImage: "person.crop.circle") }
+                Menu {
+                    Button("Мой профиль", systemImage: "person.crop.circle") { showProfile = true }
+                    Button("Аккаунт Together", systemImage: "person.badge.key") { showAccount = true }
+                    Button("Иконка приложения", systemImage: "paintpalette") { showIcons = true }
+                } label: { Label("Настройки", systemImage: "person.crop.circle") }
                 Button { showPair = true } label: {
                     Image(systemName: store.pair == nil ? "person.2.slash" : "person.2.fill")
                 }
@@ -106,6 +128,7 @@ struct CounterView: View {
             .sheet(isPresented: $showPair) { PairView() }
             .sheet(isPresented: $showProfile) { PairProfile(firstRun: false) }
             .sheet(isPresented: $showIcons) { PairIcons() }
+            .sheet(isPresented: $showAccount) { TogetherAccountView() }
             .sheet(isPresented: $pickMood) { MoodPicker() }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
@@ -496,6 +519,7 @@ struct PairProfile: View {
     @State private var selection: PhotosPickerItem?
     @State private var loading = false
     @State private var photoError = false
+    @State private var showAccount = false
 
     var body: some View {
         NavigationStack {
@@ -527,6 +551,10 @@ struct PairProfile: View {
                 }
             }
             .navigationTitle(firstRun ? "Давай знакомиться 💗" : "Мой профиль")
+            .toolbar {
+                if firstRun { Button("Вход") { showAccount = true } }
+            }
+            .sheet(isPresented: $showAccount) { TogetherAccountView() }
             .onAppear { name = savedName; avatar = savedAvatar }
             .task(id: selection) {
                 guard let selection else { loading = false; return }
