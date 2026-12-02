@@ -27,6 +27,9 @@ struct TogetherApp: App {
 struct CounterView: View {
     @EnvironmentObject var store: Store
     @State private var showPair = false
+    @State private var sent = false
+    @State private var sending = false
+    @State private var error: String?
 
     var body: some View {
         NavigationStack {
@@ -48,6 +51,9 @@ struct CounterView: View {
                     Text("❤️").font(.system(size: 80))
                     Text("Укажи дату, когда всё началось").font(.headline)
                 }
+                if store.pair != nil {
+                    thoughtButton
+                }
                 Spacer()
                 DatePicker(
                     "Начало отношений",
@@ -68,6 +74,35 @@ struct CounterView: View {
                 .accessibilityLabel("Пара")
             }
             .sheet(isPresented: $showPair) { PairView() }
+            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK") {}
+            } message: { Text(error ?? "") }
+        }
+    }
+
+    @ViewBuilder private var thoughtButton: some View {
+        Button {
+            sending = true
+            Task {
+                do {
+                    try await Thoughts.send()
+                    sent = true
+                } catch {
+                    self.error = error.localizedDescription
+                }
+                sending = false
+            }
+        } label: {
+            Label(sent ? "Отправлено 💗" : "Думаю о тебе", systemImage: "heart.fill")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.borderedProminent)
+        .tint(.pink)
+        .disabled(sending)
+        .padding(.top, 24)
+        if let thought = store.partnerThought {
+            (Text("💗 \(Thoughts.title) — в ") + Text(thought, style: .time))
+                .font(.subheadline).foregroundStyle(.pink)
         }
     }
 }

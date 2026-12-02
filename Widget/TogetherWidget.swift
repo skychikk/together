@@ -7,9 +7,13 @@ struct Provider: TimelineProvider {
     func placeholder(in context: Context) -> Entry { Entry(date: .now) }
     func getSnapshot(in context: Context, completion: @escaping (Entry) -> Void) { completion(Entry(date: .now)) }
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
-        // Счётчик меняется раз в сутки — обновляемся в полночь.
-        let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400))
-        completion(Timeline(entries: [Entry(date: .now)], policy: .after(midnight)))
+        Task {
+            await Thoughts.refresh()
+            // Проверяем «думаю о тебе» раз в 15 минут (чаще iPhone всё равно не даст), счётчик — в полночь.
+            let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400))
+            let next = min(midnight, .now.addingTimeInterval(15 * 60))
+            completion(Timeline(entries: [Entry(date: .now)], policy: .after(next)))
+        }
     }
 }
 
@@ -20,6 +24,11 @@ struct TogetherWidgetView: View {
     var body: some View {
         let start = Store.defaults.object(forKey: "start") as? Date
         VStack(alignment: .leading, spacing: 2) {
+            if let thought = Thoughts.recent(now: entry.date) {
+                Text("💗 \(Thoughts.title)").font(.caption2.bold())
+                (Text("в ") + Text(thought, style: .time)).font(.caption2)
+                    .padding(.bottom, 4)
+            }
             if let start {
                 let total = Together.parts(from: start, to: entry.date).total
                 Text("❤️ вместе").font(.caption.bold())

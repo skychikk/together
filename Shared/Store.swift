@@ -47,6 +47,8 @@ final class Store: ObservableObject {
     @Published var memories: [String: Memory] = [:]
     @Published var syncing = false
     @Published var syncError: String?
+    /// Когда второй последний раз нажал «Думаю о тебе» (за последние сутки).
+    @Published var partnerThought: Date? = Thoughts.recent()
     private var applyingRemote = false
 
     init() {
@@ -153,6 +155,9 @@ final class Store: ObservableObject {
         guard let pair, !syncing else { return }
         syncing = true
         defer { syncing = false }
+        await Thoughts.refresh()
+        partnerThought = Thoughts.recent()
+        WidgetCenter.shared.reloadAllTimelines()
         do {
             var next = memories
 

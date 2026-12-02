@@ -77,4 +77,4 @@ grant execute on function
   public.get_start(text), public.set_start(text, text)
 to anon;
 
--- Дальше: заметки парня и девушки — см. supabase-notes.sql (запустить после этого файла).
+-- Дальше запустить supabase-notes.sql (заметки) и supabase-thoughts.sql («думаю о тебе»).
