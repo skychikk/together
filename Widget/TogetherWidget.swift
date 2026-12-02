@@ -131,7 +131,6 @@ struct TogetherWidgetView: View {
     }
 }
 
-@main
 struct TogetherWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "TogetherWidget", provider: Provider()) { TogetherWidgetView(entry: $0) }
