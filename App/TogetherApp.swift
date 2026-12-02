@@ -30,6 +30,7 @@ struct CounterView: View {
     @State private var sent = false
     @State private var sending = false
     @State private var error: String?
+    @State private var pickMood = false
 
     var body: some View {
         NavigationStack {
@@ -53,6 +54,7 @@ struct CounterView: View {
                 }
                 if store.pair != nil {
                     thoughtButton
+                    moodRow
                 }
                 Spacer()
                 DatePicker(
@@ -74,9 +76,25 @@ struct CounterView: View {
                 .accessibilityLabel("Пара")
             }
             .sheet(isPresented: $showPair) { PairView() }
+            .sheet(isPresented: $pickMood) { MoodPicker() }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
             } message: { Text(error ?? "") }
+        }
+    }
+
+    @ViewBuilder private var moodRow: some View {
+        let _ = store.moodsVersion
+        let mine = Moods.today(Store.role)
+        Button { pickMood = true } label: {
+            Text(mine.map { "Моё настроение: \($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать настроение дня")
+                .frame(maxWidth: .infinity)
+        }
+        .buttonStyle(.bordered)
+        .tint(.pink)
+        if let partner = Moods.today(Thoughts.partnerRole) {
+            Text("\(Thoughts.pronoun): \(partner.emoji) \(partner.text(for: Thoughts.partnerRole))")
+                .font(.subheadline)
         }
     }
 
@@ -103,6 +121,57 @@ struct CounterView: View {
         if let thought = store.partnerThought {
             (Text("💗 \(Thoughts.title) — в ") + Text(thought, style: .time))
                 .font(.subheadline).foregroundStyle(.pink)
+        }
+    }
+}
+
+// MARK: - Выбор настроения
+
+struct MoodPicker: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
+                    ForEach(Moods.all) { mood in
+                        Button {
+                            busy = true
+                            Task {
+                                do {
+                                    try await Moods.set(mood)
+                                    store.moodsVersion += 1
+                                    dismiss()
+                                } catch {
+                                    self.error = error.localizedDescription
+                                }
+                                busy = false
+                            }
+                        } label: {
+                            VStack(spacing: 4) {
+                                Text(mood.emoji).font(.system(size: 36))
+                                Text(mood.text(for: Store.role)).font(.subheadline)
+                            }
+                            .frame(maxWidth: .infinity, minHeight: 80)
+                            .background(Color.pink.opacity(Moods.today(Store.role) == mood ? 0.3 : 0.1),
+                                        in: RoundedRectangle(cornerRadius: 14))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                .padding()
+            }
+            .disabled(busy)
+            .overlay { if busy { ProgressView() } }
+            .navigationTitle("Настроение дня")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Готово") { dismiss() } }
+            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+                Button("OK") {}
+            } message: { Text(error ?? "") }
         }
     }
 }

@@ -9,6 +9,7 @@ struct Provider: TimelineProvider {
     func getTimeline(in context: Context, completion: @escaping (Timeline<Entry>) -> Void) {
         Task {
             await Thoughts.refresh()
+            await Moods.refresh()
             // Проверяем «думаю о тебе» раз в 15 минут (чаще iPhone всё равно не даст), счётчик — в полночь.
             let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400))
             let next = min(midnight, .now.addingTimeInterval(15 * 60))
@@ -24,6 +25,10 @@ struct TogetherWidgetView: View {
     var body: some View {
         let start = Store.defaults.object(forKey: "start") as? Date
         VStack(alignment: .leading, spacing: 2) {
+            if let mood = Moods.today(Thoughts.partnerRole, now: entry.date) {
+                Text("\(Thoughts.pronoun): \(mood.emoji) \(mood.text(for: Thoughts.partnerRole))")
+                    .font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
+            }
             if let thought = Thoughts.recent(now: entry.date) {
                 Text("💗 \(Thoughts.title)").font(.caption2.bold())
                 (Text("в ") + Text(thought, style: .time)).font(.caption2)

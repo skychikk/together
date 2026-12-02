@@ -17,7 +17,8 @@ enum Thoughts {
     }
 
     /// «Она думает о тебе» / «Он думает о тебе».
-    static var title: String { partnerRole == "boy" ? "Он думает о тебе" : "Она думает о тебе" }
+    static var title: String { "\(pronoun) думает о тебе" }
+    static var pronoun: String { partnerRole == "boy" ? "Он" : "Она" }
 
     /// Последнее нажатие второго, если оно было не больше суток назад.
     static func recent(now: Date = .now) -> Date? {
@@ -26,13 +27,19 @@ enum Thoughts {
         return d
     }
 
-    static func send() async throws {
+    /// Код пары, если можно отправлять (пара подключена и роль выбрана).
+    static func pairForSending() throws -> String {
         guard let pair = Store.defaults.string(forKey: "pair") else {
             throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».")
         }
         guard partnerRole != nil else {
             throw Cloud.Failure(errorDescription: "Выбери в окне «Пара», кто ты: парень или девушка.")
         }
+        return pair
+    }
+
+    static func send() async throws {
+        let pair = try pairForSending()
         let _: Int64 = try await Cloud.call("send_thought", ["p_pair": pair, "p_role": Store.role])
     }
 
