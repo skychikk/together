@@ -9,6 +9,9 @@ struct Memory: Codable {
     var synced: Bool?
     /// Версия с сервера: по ней понимаем, что запись поменялась.
     var ver: Int64?
+    /// Личные заметки: каждый пишет только свою (роль выбирается в окне «Пара»).
+    var noteBoy: String?
+    var noteGirl: String?
 }
 
 /// Все данные лежат в общей папке App Group, чтобы их видел и виджет.
@@ -18,6 +21,8 @@ final class Store: ObservableObject {
     static let groupDir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
     static var dir: URL { groupDir ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
     static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
+    /// "boy", "girl" или "" — у каждого телефона своя.
+    static var role: String { defaults.string(forKey: "role") ?? "" }
 
     @Published var startDate: Date? {
         didSet {
@@ -87,7 +92,7 @@ final class Store: ObservableObject {
 
     /// Сохраняет на телефон, потом пробует отправить. Возвращает текст, если отправить не вышло.
     @MainActor
-    func save(_ date: Date, caption: String, image: UIImage?) async throws -> String? {
+    func save(_ date: Date, caption: String, note: String, image: UIImage?) async throws -> String? {
         let k = Store.key(date)
         if let image {
             guard let full = image.resized(1600).jpegData(compressionQuality: 0.8),
@@ -96,7 +101,10 @@ final class Store: ObservableObject {
             try thumb.write(to: Store.url("thumbs", k), options: .atomic)
         }
         var next = memories
-        let memory = Memory(caption: caption, hasPhoto: image != nil, synced: false, ver: memories[k]?.ver)
+        let old = memories[k]
+        let memory = Memory(caption: caption, hasPhoto: image != nil, synced: false, ver: old?.ver,
+                            noteBoy: Store.role == "boy" ? note : old?.noteBoy,
+                            noteGirl: Store.role == "girl" ? note : old?.noteGirl)
         next[k] = memory
         try commit(next)
 
@@ -128,6 +136,9 @@ final class Store: ObservableObject {
         let photo = m.hasPhoto ? (try? Data(contentsOf: Store.url("photos", k)))?.base64EncodedString() : nil
         let ver: Int64 = try await Cloud.call("save_memory", [
             "p_pair": pair, "p_day": k, "p_caption": m.caption, "p_thumb": thumb, "p_photo": photo,
+            // Отправляем только свою заметку; null не трогает заметку второго.
+            "p_note_boy": Store.role == "boy" ? m.noteBoy ?? "" : nil,
+            "p_note_girl": Store.role == "girl" ? m.noteGirl ?? "" : nil,
         ])
         var out = m
         out.synced = true
@@ -181,7 +192,8 @@ final class Store: ObservableObject {
                 } else {
                     Store.removeFiles(r.day)
                 }
-                next[r.day] = Memory(caption: r.caption, hasPhoto: r.has_photo, synced: true, ver: r.ver)
+                next[r.day] = Memory(caption: r.caption, hasPhoto: r.has_photo, synced: true, ver: r.ver,
+                                     noteBoy: r.note_boy, noteGirl: r.note_girl)
             }
             try commit(next)
             syncError = nil

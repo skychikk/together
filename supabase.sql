@@ -76,3 +76,5 @@ grant execute on function
   public.save_memory(text, text, text, text, text), public.delete_memory(text, text),
   public.get_start(text), public.set_start(text, text)
 to anon;
+
+-- Дальше: заметки парня и девушки — см. supabase-notes.sql (запустить после этого файла).

@@ -11,6 +11,8 @@ enum Cloud {
         let caption: String
         let has_photo: Bool
         let ver: Int64
+        let note_boy: String?
+        let note_girl: String?
     }
 
     struct Failure: LocalizedError {

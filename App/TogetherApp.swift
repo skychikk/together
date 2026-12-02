@@ -251,6 +251,8 @@ struct DayView: View {
     let date: Date
 
     @State private var caption = ""
+    @State private var note = ""
+    @AppStorage("role", store: Store.defaults) private var role = ""
     @State private var image: UIImage?
     @State private var pick: PhotosPickerItem?
     @State private var error: String?
@@ -271,6 +273,21 @@ struct DayView: View {
                 Section("Подпись") {
                     TextField("Что было в этот день?", text: $caption, axis: .vertical)
                 }
+                ForEach(["boy", "girl"], id: \.self) { who in
+                    Section(who == "boy" ? "💙 Заметка парня" : "💗 Заметка девушки") {
+                        if who == role {
+                            TextField("Твоя заметка об этом дне", text: $note, axis: .vertical)
+                        } else {
+                            let text = (who == "boy" ? memory?.noteBoy : memory?.noteGirl) ?? ""
+                            Text(text.isEmpty ? "Пока пусто" : text)
+                                .foregroundStyle(text.isEmpty ? Color.secondary : Color.primary)
+                        }
+                    }
+                }
+                if role.isEmpty {
+                    Text("Чтобы писать свою заметку, выбери в окне «Пара», кто ты: парень или девушка.")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
                 if store.memories[Store.key(date)] != nil {
                     Button("Удалить этот день", role: .destructive) { confirmDelete = true }
                 }
@@ -282,17 +299,17 @@ struct DayView: View {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Сохранить") {
                         run {
-                            if let note = try await store.save(date, caption: caption, image: image) {
-                                notice = note
+                            if let message = try await store.save(date, caption: caption, note: note, image: image) {
+                                notice = message
                                 return false
                             }
                             return true
                         }
                     }
-                    .disabled((caption.isEmpty && image == nil) || busy)
+                    .disabled((caption.isEmpty && note.isEmpty && image == nil && memory == nil) || busy)
                 }
             }
-            .confirmationDialog("Удалить фото и подпись за этот день?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            .confirmationDialog("Удалить фото, подпись и обе заметки за этот день?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Удалить", role: .destructive) { run { try await store.remove(date); return true } }
             }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
@@ -303,7 +320,8 @@ struct DayView: View {
             } message: { Text(notice ?? "") }
             .overlay { if busy { ProgressView() } }
             .onAppear {
-                caption = store.memories[Store.key(date)]?.caption ?? ""
+                caption = memory?.caption ?? ""
+                note = (role == "boy" ? memory?.noteBoy : role == "girl" ? memory?.noteGirl : nil) ?? ""
                 image = Store.photo(for: date)
             }
             .onChange(of: pick) { _, item in
@@ -313,6 +331,8 @@ struct DayView: View {
             }
         }
     }
+
+    private var memory: Memory? { store.memories[Store.key(date)] }
 
     /// action возвращает true, если окно можно сразу закрыть.
     private func run(_ action: @escaping () async throws -> Bool) {
