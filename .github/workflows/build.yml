@@ -24,8 +24,6 @@ jobs:
       - name: Упаковка в .ipa
         run: |
           APP=build/Release-iphoneos/Together.app
-          # Вариант для диагностики: совсем без подписи и без App Group.
-          mkdir -p plain/Payload && cp -R "$APP" plain/Payload/ && (cd plain && zip -qr ../Together-no-group.ipa Payload)
           # Временная подпись "-" только чтобы вшить App Group; Sideloadly переподпишет своим Apple ID.
           codesign -f -s - --entitlements Widget/TogetherWidget.entitlements "$APP/PlugIns/TogetherWidget.appex"
           codesign -f -s - --entitlements App/Together.entitlements "$APP"
@@ -34,6 +32,4 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: Together-ipa
-          path: |
-            Together.ipa
-            Together-no-group.ipa
+          path: Together.ipa

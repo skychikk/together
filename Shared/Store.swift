@@ -5,9 +5,14 @@ import WidgetKit
 struct Memory: Codable {
     var caption: String
     var hasPhoto: Bool
+    /// nil/false — ещё не отправлено на сервер (старые записи тоже уйдут при первой синхронизации).
+    var synced: Bool?
+    /// Версия с сервера: по ней понимаем, что запись поменялась.
+    var ver: Int64?
 }
 
 /// Все данные лежат в общей папке App Group, чтобы их видел и виджет.
+/// Сервер — общая копия для двоих; телефон хранит свою копию, поэтому всё работает и без интернета.
 final class Store: ObservableObject {
     static let group = "group.com.vlad.together"
     static let groupDir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
@@ -15,13 +20,33 @@ final class Store: ObservableObject {
     static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
 
     @Published var startDate: Date? {
-        didSet { Store.defaults.set(startDate, forKey: "start"); WidgetCenter.shared.reloadAllTimelines() }
+        didSet {
+            Store.defaults.set(startDate, forKey: "start")
+            WidgetCenter.shared.reloadAllTimelines()
+            if !applyingRemote, let pair, let startDate {
+                Task { _ = try? await Cloud.call("set_start", ["p_pair": pair, "p_date": Store.key(startDate)]) as String? }
+            }
+        }
+    }
+    /// Секретный код пары: у обоих телефонов одинаковый.
+    @Published var pair: String? {
+        didSet {
+            Store.defaults.set(pair, forKey: "pair")
+            // Новая пара: всё своё отправить туда заново, иначе синхронизация сочтёт эти дни удалёнными.
+            if pair != oldValue {
+                try? commit(memories.mapValues { var m = $0; m.synced = false; m.ver = nil; return m })
+            }
+        }
     }
     /// Ключ — "yyyy-MM-dd"
     @Published var memories: [String: Memory] = [:]
+    @Published var syncing = false
+    @Published var syncError: String?
+    private var applyingRemote = false
 
     init() {
         startDate = Store.defaults.object(forKey: "start") as? Date
+        pair = Store.defaults.string(forKey: "pair")
         memories = Store.loadMemories()
     }
 
@@ -47,31 +72,125 @@ final class Store: ObservableObject {
         return (try? JSONDecoder().decode([String: Memory].self, from: data)) ?? [:]
     }
 
-    func save(_ date: Date, caption: String, image: UIImage?) throws {
-        let k = Store.key(date)
-        if let image {
-            guard let full = image.resized(1600).jpegData(compressionQuality: 0.85),
-                  let thumb = image.resized(500).jpegData(compressionQuality: 0.8) else { throw CocoaError(.fileWriteUnknown) }
-            try full.write(to: Store.url("photos", k), options: .atomic)
-            try thumb.write(to: Store.url("thumbs", k), options: .atomic)
-        }
-        var next = memories
-        next[k] = Memory(caption: caption, hasPhoto: image != nil)
+    private func commit(_ next: [String: Memory]) throws {
         try JSONEncoder().encode(next).write(to: Store.memoriesURL, options: .atomic)
         memories = next
         WidgetCenter.shared.reloadAllTimelines()
     }
 
-    func remove(_ date: Date) throws {
+    private static func removeFiles(_ k: String) {
+        try? FileManager.default.removeItem(at: url("photos", k))
+        try? FileManager.default.removeItem(at: url("thumbs", k))
+    }
+
+    // MARK: изменения
+
+    /// Сохраняет на телефон, потом пробует отправить. Возвращает текст, если отправить не вышло.
+    @MainActor
+    func save(_ date: Date, caption: String, image: UIImage?) async throws -> String? {
         let k = Store.key(date)
+        if let image {
+            guard let full = image.resized(1600).jpegData(compressionQuality: 0.8),
+                  let thumb = image.resized(500).jpegData(compressionQuality: 0.8) else { throw CocoaError(.fileWriteUnknown) }
+            try full.write(to: Store.url("photos", k), options: .atomic)
+            try thumb.write(to: Store.url("thumbs", k), options: .atomic)
+        }
+        var next = memories
+        let memory = Memory(caption: caption, hasPhoto: image != nil, synced: false, ver: memories[k]?.ver)
+        next[k] = memory
+        try commit(next)
+
+        guard let pair else { return nil }
+        do {
+            next[k] = try await push(k, memory, pair)
+            try commit(next)
+            return nil
+        } catch {
+            return "Сохранено на телефоне. На сервер отправится при следующей синхронизации."
+        }
+    }
+
+    /// Удаляет и на сервере, и на телефоне. Без интернета не удаляет, чтобы день не «воскрес» при синхронизации.
+    @MainActor
+    func remove(_ date: Date) async throws {
+        let k = Store.key(date)
+        if let pair, memories[k]?.synced == true {
+            let _: Int = try await Cloud.call("delete_memory", ["p_pair": pair, "p_day": k])
+        }
         var next = memories
         next[k] = nil
-        try JSONEncoder().encode(next).write(to: Store.memoriesURL, options: .atomic)
-        try? FileManager.default.removeItem(at: Store.url("photos", k))
-        try? FileManager.default.removeItem(at: Store.url("thumbs", k))
-        memories = next
-        WidgetCenter.shared.reloadAllTimelines()
+        try commit(next)
+        Store.removeFiles(k)
     }
+
+    private func push(_ k: String, _ m: Memory, _ pair: String) async throws -> Memory {
+        let thumb = m.hasPhoto ? (try? Data(contentsOf: Store.url("thumbs", k)))?.base64EncodedString() : nil
+        let photo = m.hasPhoto ? (try? Data(contentsOf: Store.url("photos", k)))?.base64EncodedString() : nil
+        let ver: Int64 = try await Cloud.call("save_memory", [
+            "p_pair": pair, "p_day": k, "p_caption": m.caption, "p_thumb": thumb, "p_photo": photo,
+        ])
+        var out = m
+        out.synced = true
+        out.ver = ver
+        return out
+    }
+
+    // MARK: синхронизация
+
+    @MainActor
+    func sync() async {
+        guard let pair, !syncing else { return }
+        syncing = true
+        defer { syncing = false }
+        do {
+            var next = memories
+
+            // 1. Отправить то, что ещё не ушло.
+            for (k, m) in next where m.synced != true {
+                next[k] = try await push(k, m, pair)
+                try commit(next)
+            }
+
+            // 2. Дата начала: у кого есть — та и общая.
+            let remoteStart: String? = try await Cloud.call("get_start", ["p_pair": pair])
+            if let remoteStart, let d = Store.fmt.date(from: remoteStart) {
+                if startDate.map(Store.key) != remoteStart {
+                    applyingRemote = true
+                    startDate = d
+                    applyingRemote = false
+                }
+            } else if let startDate {
+                let _: String? = try await Cloud.call("set_start", ["p_pair": pair, "p_date": Store.key(startDate)])
+            }
+
+            // 3. Скачать изменения от второго телефона.
+            let rows: [Cloud.Row] = try await Cloud.call("list_memories", ["p_pair": pair])
+            let remoteKeys = Set(rows.map(\.day))
+            for (k, m) in next where m.synced == true && !remoteKeys.contains(k) {
+                next[k] = nil   // удалили на другом телефоне
+                Store.removeFiles(k)
+            }
+            for r in rows where next[r.day]?.ver != r.ver {
+                if r.has_photo {
+                    for (kind, folder) in [("thumb", "thumbs"), ("photo", "photos")] {
+                        let b64: String? = try await Cloud.call("get_photo", ["p_pair": pair, "p_day": r.day, "p_kind": kind])
+                        if let b64, let data = Data(base64Encoded: b64) {
+                            try data.write(to: Store.url(folder, r.day), options: .atomic)
+                        }
+                    }
+                } else {
+                    Store.removeFiles(r.day)
+                }
+                next[r.day] = Memory(caption: r.caption, hasPhoto: r.has_photo, synced: true, ver: r.ver)
+            }
+            try commit(next)
+            syncError = nil
+        } catch {
+            syncError = error.localizedDescription
+        }
+    }
+
+    // MARK: чтение для экранов и виджета
 
     static func thumb(for d: Date) -> UIImage? { UIImage(contentsOfFile: url("thumbs", key(d)).path) }
     static func photo(for d: Date) -> UIImage? { UIImage(contentsOfFile: url("photos", key(d)).path) }

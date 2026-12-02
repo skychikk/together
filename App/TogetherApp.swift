@@ -4,6 +4,8 @@ import PhotosUI
 @main
 struct TogetherApp: App {
     @StateObject private var store = Store()
+    @Environment(\.scenePhase) private var scenePhase
+
     var body: some Scene {
         WindowGroup {
             TabView {
@@ -12,6 +14,10 @@ struct TogetherApp: App {
             }
             .environmentObject(store)
             .tint(.pink)
+            // Каждый раз, когда приложение открывают, подтягиваем изменения второго телефона.
+            .onChange(of: scenePhase, initial: true) { _, phase in
+                if phase == .active { Task { await store.sync() } }
+            }
         }
     }
 }
@@ -20,6 +26,7 @@ struct TogetherApp: App {
 
 struct CounterView: View {
     @EnvironmentObject var store: Store
+    @State private var showPair = false
 
     var body: some View {
         NavigationStack {
@@ -54,6 +61,79 @@ struct CounterView: View {
             .multilineTextAlignment(.center)
             .padding()
             .navigationTitle("Мы")
+            .toolbar {
+                Button { showPair = true } label: {
+                    Image(systemName: store.pair == nil ? "person.2.slash" : "person.2.fill")
+                }
+                .accessibilityLabel("Пара")
+            }
+            .sheet(isPresented: $showPair) { PairView() }
+        }
+    }
+}
+
+// MARK: - Пара: общий код для двух телефонов
+
+struct PairView: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var input = ""
+    @State private var confirmLeave = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                if let pair = store.pair {
+                    Section {
+                        Text(pair).font(.footnote.monospaced()).textSelection(.enabled)
+                        ShareLink("Отправить код", item: pair)
+                        Button("Скопировать код") { UIPasteboard.general.string = pair }
+                    } header: {
+                        Text("Ваш код пары")
+                    } footer: {
+                        Text("Отправь код второму человеку. Он вводит его у себя в этом же окне, и календарь станет общим. Никому больше код не показывай.")
+                    }
+                    Section {
+                        if store.syncing {
+                            HStack { ProgressView(); Text("Синхронизация…") }
+                        } else if let error = store.syncError {
+                            Text(error).foregroundStyle(.red)
+                        } else {
+                            Label("Синхронизировано", systemImage: "checkmark.circle")
+                        }
+                        Button("Синхронизировать сейчас") { Task { await store.sync() } }
+                    }
+                    Section {
+                        Button("Отключиться от пары", role: .destructive) { confirmLeave = true }
+                    }
+                } else {
+                    Section {
+                        Button("Создать код пары") {
+                            store.pair = UUID().uuidString
+                            Task { await store.sync() }
+                        }
+                    } footer: {
+                        Text("Нажимает один из вас, второй вводит код ниже.")
+                    }
+                    Section("Уже есть код?") {
+                        TextField("Вставь код партнёра", text: $input)
+                            .textInputAutocapitalization(.characters)
+                            .autocorrectionDisabled()
+                        Button("Подключиться") {
+                            store.pair = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                            Task { await store.sync() }
+                        }
+                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).count < 20)
+                    }
+                }
+            }
+            .navigationTitle("Пара")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar { Button("Готово") { dismiss() } }
+            .confirmationDialog("Отключиться? Фото на этом телефоне останутся, но перестанут обновляться.",
+                                isPresented: $confirmLeave, titleVisibility: .visible) {
+                Button("Отключиться", role: .destructive) { store.pair = nil }
+            }
         }
     }
 }
@@ -108,6 +188,13 @@ struct CalendarView: View {
                 }
             }
             .padding(.horizontal)
+            .refreshable { await store.sync() }   // потянуть вниз — обновить
+            .safeAreaInset(edge: .bottom) {
+                if let error = store.syncError {
+                    Text("Нет связи с сервером: \(error)")
+                        .font(.caption).foregroundStyle(.red).padding(8)
+                }
+            }
             .navigationTitle("Календарь")
             .sheet(item: $selected) { DayView(date: $0.date) }
         }
@@ -158,6 +245,8 @@ struct DayView: View {
     @State private var pick: PhotosPickerItem?
     @State private var error: String?
     @State private var confirmDelete = false
+    @State private var notice: String?
+    @State private var busy = false
 
     var body: some View {
         NavigationStack {
@@ -181,16 +270,28 @@ struct DayView: View {
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Сохранить") { run { try store.save(date, caption: caption, image: image) } }
-                        .disabled(caption.isEmpty && image == nil)
+                    Button("Сохранить") {
+                        run {
+                            if let note = try await store.save(date, caption: caption, image: image) {
+                                notice = note
+                                return false
+                            }
+                            return true
+                        }
+                    }
+                    .disabled((caption.isEmpty && image == nil) || busy)
                 }
             }
             .confirmationDialog("Удалить фото и подпись за этот день?", isPresented: $confirmDelete, titleVisibility: .visible) {
-                Button("Удалить", role: .destructive) { run { try store.remove(date) } }
+                Button("Удалить", role: .destructive) { run { try await store.remove(date); return true } }
             }
-            .alert("Не получилось сохранить", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
             } message: { Text(error ?? "") }
+            .alert("Сохранено", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
+                Button("OK") { dismiss() }
+            } message: { Text(notice ?? "") }
+            .overlay { if busy { ProgressView() } }
             .onAppear {
                 caption = store.memories[Store.key(date)]?.caption ?? ""
                 image = Store.photo(for: date)
@@ -203,7 +304,12 @@ struct DayView: View {
         }
     }
 
-    private func run(_ action: () throws -> Void) {
-        do { try action(); dismiss() } catch { self.error = error.localizedDescription }
+    /// action возвращает true, если окно можно сразу закрыть.
+    private func run(_ action: @escaping () async throws -> Bool) {
+        busy = true
+        Task {
+            defer { busy = false }
+            do { if try await action() { dismiss() } } catch { self.error = error.localizedDescription }
+        }
     }
 }
