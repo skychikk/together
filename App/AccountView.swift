@@ -153,10 +153,13 @@ struct TogetherAccountView: View {
                     }
                     .disabled(busy)
                 } else {
-                    Form {
-                        if account.isActive { activeAccount }
-                        else if verifying { verifyForm }
-                        else { credentialsForm }
+                    ScrollView {
+                        VStack(spacing: 16) {
+                            if account.isActive { activeAccount }
+                            else if verifying { verifyForm }
+                            else { credentialsForm }
+                        }
+                        .padding(20)
                     }
                     .themed()
                 }
@@ -183,21 +186,69 @@ struct TogetherAccountView: View {
     private var address: String { email.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
     private var addressIsValid: Bool { address.contains("@") && address.count > 3 && !address.contains(where: \.isWhitespace) }
 
-    @ViewBuilder private var credentialsForm: some View {
-        Section {
-            TextField("Электронная почта", text: $email)
-                .textContentType(.emailAddress).keyboardType(.emailAddress)
-                .textInputAutocapitalization(.never).autocorrectionDisabled()
-            SecureField(creating ? "Новый пароль" : "Пароль", text: $password)
-                .textContentType(creating ? .newPassword : .password)
-            if creating {
-                SecureField("Повтори пароль", text: $repeated).textContentType(.newPassword)
-            }
-        } footer: {
-            if creating { Text("Минимум 8 символов. Затем подтверди почту кодом и добавь никнейм и фото.") }
+    private var logo: some View {
+        VStack(spacing: 8) {
+            Image(systemName: "heart.fill")
+                .font(.system(size: 46))
+                .foregroundStyle(.white)
+                .frame(width: 92, height: 92)
+                .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+                .shadow(color: Color.love.opacity(0.35), radius: 14, y: 8)
+                .symbolEffect(.pulse)
+            Text("Мы").font(.system(size: 34, weight: .bold, design: .rounded))
+            Text("Ваше маленькое место на двоих").font(.subheadline.weight(.bold)).foregroundStyle(.secondary)
         }
-        Section {
-            Button(creating ? "Получить код" : "Войти") {
+        .padding(.vertical, 8)
+    }
+
+    @ViewBuilder private var credentialsForm: some View {
+        if creating {
+            VStack(alignment: .leading, spacing: 8) {
+                StepBar(step: 1)
+                Text("Создаём аккаунт ✨").font(.system(.title, design: .rounded).bold()).padding(.top, 6)
+                Text("Так ваши фото, профиль и код пары не потеряются при смене телефона.")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        } else {
+            logo
+            if canGoogle {
+                Button { run { try await account.signInWithGoogle() } } label: {
+                    Label("Войти через Google", systemImage: "person.crop.circle.fill").wideButton()
+                }
+                .buttonStyle(CuteButtonStyle())
+                .disabled(busy)
+                HStack {
+                    Capsule().fill(Color.love.opacity(0.2)).frame(height: 2)
+                    Text("или по почте").font(.footnote.weight(.heavy)).foregroundStyle(.secondary).fixedSize()
+                    Capsule().fill(Color.love.opacity(0.2)).frame(height: 2)
+                }
+            }
+        }
+        VStack(spacing: 14) {
+            CuteField(title: "Почта") {
+                TextField("you@mail.com", text: $email)
+                    .textContentType(.emailAddress).keyboardType(.emailAddress)
+                    .textInputAutocapitalization(.never).autocorrectionDisabled()
+            }
+            CuteField(title: creating ? "Новый пароль" : "Пароль") {
+                SecureField("••••••••", text: $password)
+                    .textContentType(creating ? .newPassword : .password)
+            }
+            if creating {
+                Label("Минимум 8 символов", systemImage: password.count >= 8 ? "checkmark.circle.fill" : "circle")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(password.count >= 8 ? Color.green : Color.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                CuteField(title: "Повтори пароль") {
+                    SecureField("••••••••", text: $repeated).textContentType(.newPassword)
+                }
+                if !repeated.isEmpty && repeated != password {
+                    Text("Пароли не совпадают").font(.caption.weight(.heavy)).foregroundStyle(.red)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+            }
+            Button {
                 run {
                     if creating {
                         try await AccountAPI.sendRegistration(email: address, password: password)
@@ -214,51 +265,84 @@ struct TogetherAccountView: View {
                         password = ""
                     }
                 }
-            }
+            } label: { Text(creating ? "Получить код" : "Войти 💕").wideButton() }
+            .buttonStyle(CuteButtonStyle(filled: true))
             .disabled(!addressIsValid || password.isEmpty || busy ||
                 (creating && (password.count < 8 || password.utf8.count > 72 || password != repeated)))
-            Button(creating ? "Уже есть аккаунт" : "Создать аккаунт") {
-                creating.toggle()
+        }
+        .card()
+        HStack(spacing: 4) {
+            Text(creating ? "Уже есть аккаунт?" : "Ещё нет аккаунта?").foregroundStyle(.secondary)
+            Button(creating ? "Войти" : "Создать") {
+                withAnimation(.spring(response: 0.4, dampingFraction: 0.8)) { creating.toggle() }
                 password = ""
                 repeated = ""
-            }.disabled(busy)
-            if canGoogle {
-                Button { run { try await account.signInWithGoogle() } } label: {
-                    Label("Войти через Google", systemImage: "person.crop.circle")
-                }.disabled(busy)
             }
+            .fontWeight(.heavy)
+            .disabled(busy)
         }
+        .font(.subheadline.weight(.bold))
+        .padding(.top, 4)
     }
 
     @ViewBuilder private var verifyForm: some View {
-        Section {
-            Text("Код отправляется на \(address).").font(.footnote).foregroundStyle(.secondary)
-            TextField("Код из письма", text: $code).textContentType(.oneTimeCode).keyboardType(.numberPad)
-            Button("Подтвердить") { run { try await account.confirm(email: address, code: String(code.filter(\.isNumber))) } }
-                .disabled(busy || !(6...10).contains(code.filter(\.isNumber).count))
+        VStack(alignment: .leading, spacing: 8) {
+            StepBar(step: 1)
+            Text("Код из письма 💌").font(.system(.title, design: .rounded).bold()).padding(.top, 6)
+            Text("Отправили на \(address)").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        VStack(spacing: 14) {
+            TextField("000000", text: $code)
+                .textContentType(.oneTimeCode).keyboardType(.numberPad)
+                .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                .multilineTextAlignment(.center)
+                .frame(minHeight: 64)
+                .background(Color.love.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.love.opacity(0.35), lineWidth: 2))
+                .accessibilityLabel("Код из письма")
+            Button { run { try await account.confirm(email: address, code: String(code.filter(\.isNumber))) } } label: {
+                Text("Подтвердить").wideButton()
+            }
+            .buttonStyle(CuteButtonStyle(filled: true))
+            .disabled(busy || !(6...10).contains(code.filter(\.isNumber).count))
             TimelineView(.periodic(from: .now, by: 1)) { context in
-                Button("Отправить код ещё раз") {
+                let left = Int(resendAfter.timeIntervalSince(context.date).rounded(.up))
+                Button(left > 0 ? "Отправить ещё раз через 0:\(String(format: "%02d", left))" : "Отправить код ещё раз") {
                     run {
                         try await AccountAPI.resend(email: address)
                         resendAfter = .now.addingTimeInterval(60)
                     }
-                }.disabled(busy || context.date < resendAfter)
+                }
+                .font(.subheadline.weight(.heavy))
+                .disabled(busy || left > 0)
             }
-            Button("Изменить адрес") { verifying = false; code = "" }.disabled(busy)
         }
+        .card()
+        Button("Изменить адрес") { verifying = false; code = "" }
+            .font(.subheadline.weight(.heavy)).disabled(busy)
     }
 
     @ViewBuilder private var activeAccount: some View {
-        Section("Мой аккаунт") {
-            if let address = account.email { Label(address, systemImage: "envelope") }
-            Label("Профиль и код пары сохраняются в аккаунте", systemImage: "icloud")
-            if let error = account.backupError { Text(error).font(.footnote).foregroundStyle(.secondary) }
-            Button("Сохранить сейчас") { run { await account.sync() } }.disabled(account.syncing || busy)
+        logo
+        VStack(alignment: .leading, spacing: 12) {
+            if let address = account.email {
+                Label(address, systemImage: "envelope.fill").font(.headline)
+            }
+            Label("Профиль и код пары сохраняются в аккаунте", systemImage: "icloud.fill")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            if let error = account.backupError { Text(error).font(.footnote).foregroundStyle(.red) }
+            Button { run { await account.sync() } } label: {
+                Label(account.syncing ? "Сохраняю…" : "Сохранить сейчас", systemImage: "arrow.triangle.2.circlepath").wideButton()
+            }
+            .buttonStyle(CuteButtonStyle(filled: true))
+            .disabled(account.syncing || busy)
         }
-        Section {
-            Button("Выйти", role: .destructive) { run { try await account.signOut() } }
-                .disabled(busy || account.syncing)
-        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        Button("Выйти из аккаунта", role: .destructive) { run { try await account.signOut() } }
+            .font(.headline)
+            .disabled(busy || account.syncing)
     }
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
@@ -282,22 +366,26 @@ private struct AccountProfileForm: View {
     @State private var invalid = false
 
     var body: some View {
-        Form {
-            Section {
-                VStack(spacing: 12) {
-                    PairAvatar(name: nickname, data: avatar, size: 96)
-                    PhotosPicker(selection: $selection, matching: .images) {
-                        Label(avatar.isEmpty ? "Выбрать фото профиля" : "Заменить фото", systemImage: "photo")
-                    }
-                    if loading { ProgressView() }
-                }.frame(maxWidth: .infinity).padding(.vertical, 16)
-                TextField("Имя или никнейм", text: $nickname)
-                    .textContentType(.nickname).submitLabel(.done)
-            } footer: {
-                Text("Для регистрации нужны никнейм и фото профиля.")
+        ScrollView {
+            VStack(spacing: 18) {
+                VStack(alignment: .leading, spacing: 8) {
+                    StepBar(step: 2)
+                    Text("Давай знакомиться 💗").font(.system(.title, design: .rounded).bold()).padding(.top, 6)
+                    Text("Для аккаунта нужны имя и фото — так партнёр сразу тебя узнает.")
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                ProfilePhoto(name: nickname, avatar: avatar, selection: $selection, loading: loading)
+                CuteField(title: "Как тебя зовут?") {
+                    TextField("Имя или никнейм", text: $nickname)
+                        .textContentType(.nickname).submitLabel(.done)
+                }
+                .card()
+                Button { submit(nickname, avatar) } label: { Text("Дальше →").wideButton() }
+                    .buttonStyle(CuteButtonStyle(filled: true))
+                    .disabled(loading || avatar.isEmpty || nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             }
-            Button("Сохранить профиль") { submit(nickname, avatar) }
-                .disabled(loading || avatar.isEmpty || nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            .padding(20)
         }
         .themed()
         .task(id: selection) {
@@ -314,5 +402,34 @@ private struct AccountProfileForm: View {
             } catch { if !Task.isCancelled { invalid = true } }
         }
         .alert("Не удалось открыть выбранное фото", isPresented: $invalid) { Button("OK") {} }
+    }
+}
+
+/// Большая аватарка с кнопкой-камерой, как в макете.
+struct ProfilePhoto: View {
+    let name: String
+    let avatar: Data
+    @Binding var selection: PhotosPickerItem?
+    let loading: Bool
+
+    var body: some View {
+        VStack(spacing: 10) {
+            PhotosPicker(selection: $selection, matching: .images) {
+                PairAvatar(name: name, data: avatar, size: 128)
+                    .overlay(Circle().stroke(.white, lineWidth: 5))
+                    .shadow(color: Color.love.opacity(0.3), radius: 14, y: 8)
+                    .overlay(alignment: .bottomTrailing) {
+                        Image(systemName: loading ? "hourglass" : "camera.fill")
+                            .font(.headline).foregroundStyle(.white)
+                            .frame(width: 44, height: 44)
+                            .background(Color.love, in: Circle())
+                            .overlay(Circle().stroke(.white, lineWidth: 4))
+                    }
+            }
+            .accessibilityLabel(avatar.isEmpty ? "Выбрать фото" : "Заменить фото")
+            Text(avatar.isEmpty ? "Нажми на камеру, чтобы выбрать фото" : "Нажми, чтобы заменить фото")
+                .font(.footnote.weight(.heavy)).foregroundStyle(.secondary)
+        }
+        .frame(maxWidth: .infinity)
     }
 }

@@ -390,63 +390,98 @@ struct PairView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var input = ""
     @State private var confirmLeave = false
-    // Роль хранится только на этом телефоне: у каждого из пары своя.
-    @AppStorage("role", store: Store.defaults) private var role = ""
+    @AppStorage("pairSpace.profile.name", store: Store.defaults) private var myName = ""
+    @AppStorage("pairSpace.profile.avatar", store: Store.defaults) private var myAvatar = Data()
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Я в паре") {
-                    Picker("Я в паре", selection: $role) {
-                        Text("Парень").tag("boy")
-                        Text("Девушка").tag("girl")
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                }
-                if let pair = store.pair {
-                    Section {
-                        Text(pair).font(.footnote.monospaced()).textSelection(.enabled)
-                        ShareLink("Отправить код", item: pair)
-                        Button("Скопировать код") { UIPasteboard.general.string = pair }
-                    } header: {
-                        Text("Ваш код пары")
-                    } footer: {
-                        Text("Отправь код второму человеку. Он вводит его у себя в этом же окне, и календарь станет общим. Никому больше код не показывай.")
-                    }
-                    Section {
-                        if store.syncing {
-                            HStack { ProgressView(); Text("Синхронизация…") }
-                        } else if let error = store.syncError {
-                            Text(error).foregroundStyle(.red)
+            ScrollView {
+                VStack(spacing: 16) {
+                    let _ = store.cloudVersion
+                    HStack(spacing: 14) {
+                        PairAvatar(name: myName, data: myAvatar, size: 78)
+                            .overlay(Circle().stroke(.white, lineWidth: 4))
+                        Image(systemName: "heart.fill").font(.title).foregroundStyle(Color.love)
+                            .symbolEffect(.pulse, isActive: store.pair != nil)
+                        if store.pair != nil, let partner = Store.defaults.string(forKey: "partner.name"), !partner.isEmpty {
+                            PairAvatar(name: partner, data: Store.defaults.data(forKey: "partner.avatar") ?? Data(), size: 78)
+                                .overlay(Circle().stroke(.white, lineWidth: 4))
                         } else {
-                            Label("Синхронизировано", systemImage: "checkmark.circle")
+                            Text("?").font(.title.bold()).foregroundStyle(Color.love.opacity(0.5))
+                                .frame(width: 78, height: 78)
+                                .background(.background, in: Circle())
+                                .overlay(Circle().strokeBorder(Color.love.opacity(0.4), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))
                         }
-                        Button("Синхронизировать сейчас") { Task { await store.sync() } }
                     }
-                    Section {
-                        Button("Отключиться от пары", role: .destructive) { confirmLeave = true }
+                    .shadow(color: Color.love.opacity(0.2), radius: 10, y: 5)
+                    .padding(.vertical, 6)
+                    VStack(alignment: .leading, spacing: 10) {
+                        Text("Я в паре").font(.title3.bold())
+                        RolePicker()
                     }
-                } else {
-                    Section {
-                        Button("Создать код пары") {
-                            store.pair = UUID().uuidString
-                            Task { await store.sync() }
+                    .card()
+                    if let pair = store.pair {
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Ваш код пары").font(.title3.bold())
+                            Text(pair).font(.footnote.monospaced().weight(.semibold)).textSelection(.enabled)
+                                .frame(maxWidth: .infinity).padding(12)
+                                .background(Color.love.opacity(0.08), in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                    .strokeBorder(Color.love.opacity(0.4), style: StrokeStyle(lineWidth: 2, dash: [6, 5])))
+                            HStack(spacing: 10) {
+                                ShareLink(item: pair) { Text("Отправить").wideButton() }
+                                    .buttonStyle(CuteButtonStyle(filled: true))
+                                Button { UIPasteboard.general.string = pair } label: { Text("Скопировать").wideButton() }
+                                    .buttonStyle(CuteButtonStyle())
+                            }
+                            Text("Отправь код своей половинке — пусть введёт его у себя в этом же окне. Никому больше не показывай.")
+                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
-                    } footer: {
-                        Text("Нажимает один из вас, второй вводит код ниже.")
-                    }
-                    Section("Уже есть код?") {
-                        TextField("Вставь код партнёра", text: $input)
-                            .textInputAutocapitalization(.characters)
-                            .autocorrectionDisabled()
-                        Button("Подключиться") {
-                            store.pair = input.trimmingCharacters(in: .whitespacesAndNewlines)
-                            Task { await store.sync() }
+                        .card()
+                        VStack(alignment: .leading, spacing: 10) {
+                            if store.syncing {
+                                HStack { ProgressView(); Text("Синхронизация…") }
+                            } else if let error = store.syncError {
+                                Text(error).foregroundStyle(.red)
+                            } else {
+                                Label("Синхронизировано", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+                            }
+                            Button { Task { await store.sync() } } label: { Text("Синхронизировать сейчас").wideButton() }
+                                .buttonStyle(CuteButtonStyle())
                         }
-                        .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).count < 20)
+                        .font(.subheadline.weight(.bold))
+                        .card()
+                        Button("Отключиться от пары", role: .destructive) { confirmLeave = true }.font(.headline)
+                    } else {
+                        VStack(alignment: .leading, spacing: 10) {
+                            Text("Соединяем вас").font(.title3.bold())
+                            Text("Один из вас создаёт код, второй вводит его ниже.")
+                                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                            Button {
+                                store.pair = UUID().uuidString
+                                Task { await store.sync() }
+                            } label: { Text("Создать код пары").wideButton() }
+                            .buttonStyle(CuteButtonStyle(filled: true))
+                        }
+                        .card()
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Уже есть код?").font(.title3.bold())
+                            CuteField(title: "Код партнёра") {
+                                TextField("Вставь код", text: $input)
+                                    .textInputAutocapitalization(.characters)
+                                    .autocorrectionDisabled()
+                            }
+                            Button {
+                                store.pair = input.trimmingCharacters(in: .whitespacesAndNewlines)
+                                Task { await store.sync() }
+                            } label: { Text("Подключиться 💞").wideButton() }
+                            .buttonStyle(CuteButtonStyle(filled: true))
+                            .disabled(input.trimmingCharacters(in: .whitespacesAndNewlines).count < 20)
+                        }
+                        .card()
                     }
                 }
+                .padding(20)
             }
             .themed()
             .navigationTitle("Пара")
@@ -457,6 +492,27 @@ struct PairView: View {
                 Button("Отключиться", role: .destructive) { store.pair = nil }
             }
         }
+    }
+}
+
+/// Кто я в паре: две большие кнопки. Роль хранится только на этом телефоне: у каждого из пары своя.
+struct RolePicker: View {
+    @AppStorage("role", store: Store.defaults) private var role = ""
+
+    var body: some View {
+        HStack(spacing: 10) {
+            option("boy", "🙋‍♂️ Парень")
+            option("girl", "🙋‍♀️ Девушка")
+        }
+    }
+
+    private func option(_ id: String, _ title: String) -> some View {
+        Button {
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            role = id
+        } label: { Text(title).wideButton() }
+        .buttonStyle(CuteButtonStyle(filled: role == id))
+        .accessibilityAddTraits(role == id ? .isSelected : [])
     }
 }
 
@@ -672,38 +728,50 @@ struct PairProfile: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    VStack(spacing: 12) {
-                        PairAvatar(name: name, data: avatar, size: 96)
-                        PhotosPicker(selection: $selection, matching: .images) {
-                            Label("Выбрать аватарку", systemImage: "photo")
+            ScrollView {
+                VStack(spacing: 18) {
+                    if firstRun {
+                        VStack(alignment: .leading, spacing: 8) {
+                            StepBar(step: 1, total: 2)
+                            Text("Давай знакомиться 💗").font(.system(.title, design: .rounded).bold()).padding(.top, 6)
                         }
-                        if loading { ProgressView() }
-                        if !avatar.isEmpty { Button("Использовать аватар с инициалом") { avatar = Data() } }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 16)
-                }
-                Section("Твоё имя") {
-                    TextField("Как к тебе обращаться?", text: $name)
-                        .textContentType(.givenName)
-                        .submitLabel(.done)
-                }
-                Section {
-                    Button(firstRun ? "Создать профиль" : "Сохранить") {
+                    ProfilePhoto(name: name, avatar: avatar, selection: $selection, loading: loading)
+                    if !avatar.isEmpty {
+                        Button("Убрать фото, оставить букву") { avatar = Data() }.font(.footnote.weight(.heavy))
+                    }
+                    VStack(spacing: 14) {
+                        CuteField(title: "Как тебя зовут?") {
+                            TextField("Имя", text: $name)
+                                .textContentType(.givenName)
+                                .submitLabel(.done)
+                        }
+                        RolePicker()
+                    }
+                    .card()
+                    Button {
                         savedAvatar = avatar
                         savedName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
                         Task { await PairSpace.syncProfiles() }
                         if !firstRun { dismiss() }
-                    }
+                    } label: { Text(firstRun ? "Дальше →" : "Сохранить").wideButton() }
+                    .buttonStyle(CuteButtonStyle(filled: true))
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading)
+                    if firstRun {
+                        Button { showAccount = true } label: {
+                            Label("У меня есть аккаунт — войти", systemImage: "person.crop.circle.fill").wideButton()
+                        }
+                        .buttonStyle(CuteButtonStyle())
+                    }
                 }
+                .padding(20)
             }
             .themed()
-            .navigationTitle(firstRun ? "Давай знакомиться 💗" : "Мой профиль")
+            .navigationBarTitleDisplayMode(.inline)
+            .navigationTitle(firstRun ? "" : "Мой профиль")
             .toolbar {
-                if firstRun { Button("Вход") { showAccount = true } }
+                if !firstRun { Button("Готово") { dismiss() } }
             }
             .sheet(isPresented: $showAccount) { TogetherAccountView() }
             .onAppear { name = savedName; avatar = savedAvatar }

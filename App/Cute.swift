@@ -76,3 +76,65 @@ struct EmojiBurst: View {
         .onAppear { withAnimation(.easeOut(duration: 0.9)) { go = true } }
     }
 }
+
+/// Поле ввода по макету: белое, скруглённое, с розовой рамкой и подписью сверху.
+struct CuteField<Field: View>: View {
+    let title: String
+    @ViewBuilder let field: Field
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Text(title).font(.footnote.weight(.heavy)).foregroundStyle(.secondary).padding(.leading, 6)
+            field
+                .font(.body.weight(.semibold))
+                .padding(.horizontal, 16)
+                .frame(minHeight: 52)
+                .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.love.opacity(0.2), lineWidth: 2))
+        }
+    }
+}
+
+/// Полоска шагов знакомства: 1, 2, 3.
+struct StepBar: View {
+    let step: Int
+    var total = 3
+
+    var body: some View {
+        HStack(spacing: 6) {
+            ForEach(1...total, id: \.self) { i in
+                Capsule().fill(i <= step ? Color.love : Color.love.opacity(0.18)).frame(height: 6)
+            }
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Шаг \(step) из \(total)")
+    }
+}
+
+extension View {
+    /// Содержимое широкой кнопки во всю ширину.
+    func wideButton() -> some View {
+        font(.headline).frame(maxWidth: .infinity, minHeight: 34)
+    }
+}
+
+/// Блок экрана: заголовок и содержимое на белой карточке (вместо строки списка).
+struct CardSection<Content: View>: View {
+    let title: String
+    @ViewBuilder let content: Content
+
+    init(_ title: String, @ViewBuilder content: () -> Content) {
+        self.title = title
+        self.content = content()
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.title3.bold())
+            content
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .buttonStyle(CuteButtonStyle())
+        .card()
+    }
+}

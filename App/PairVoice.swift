@@ -10,12 +10,13 @@ struct PairVoice: View {
     @State private var issue: String?
 
     var body: some View {
-        List {
+        ScrollView {
+        VStack(spacing: 14) {
             if store.pair == nil {
                 ContentUnavailableView("Подключи партнёра", systemImage: "person.2",
                     description: Text("Открой окно «Пара» на вкладке «Мы» и используй общий код."))
             } else {
-                Section("Скажи это своим голосом") {
+                CardSection("Скажи это своим голосом") {
                     if audio.recording {
                         Button { audio.stopRecording() } label: { Label("Остановить запись", systemImage: "stop.circle.fill") }
                             .foregroundStyle(.red)
@@ -42,7 +43,7 @@ struct PairVoice: View {
                     }
                     if busy { ProgressView() }
                 }
-                Section("Ваши голосовые записки") {
+                CardSection("Ваши голосовые записки") {
                     if recordings.isEmpty { Text("Здесь появятся ваши записи.").foregroundStyle(.secondary) }
                     ForEach(recordings) { entry in
                         Button {
@@ -65,6 +66,8 @@ struct PairVoice: View {
                     }
                 }
             }
+        }
+        .padding()
         }
         .themed()
         .navigationTitle("Голосовые записки")

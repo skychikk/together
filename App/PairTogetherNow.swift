@@ -19,17 +19,18 @@ struct PairTogetherNow: View {
     @State private var error: String?
 
     var body: some View {
-        List {
+        ScrollView {
+        VStack(spacing: 14) {
             if store.pair == nil {
                 ContentUnavailableView("Подключи партнёра", systemImage: "person.2",
                     description: Text("Открой окно «Пара» на вкладке «Мы»."))
             } else {
-                Section("Коснись экрана вместе") {
+                CardSection("Коснись экрана вместе") {
                     touchPad
                     Text("Откройте этот экран на обоих телефонах и удерживайте сердце.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }
-                Section("Общие обои") {
+                CardSection("Общие обои") {
                     if let wallpaper {
                         let image = Image(uiImage: wallpaper)
                         image.resizable().scaledToFit().clipShape(RoundedRectangle(cornerRadius: 16))
@@ -44,6 +45,8 @@ struct PairTogetherNow: View {
                     if saving { ProgressView() }
                 }
             }
+        }
+        .padding()
         }
         .themed()
         .navigationTitle("Сейчас вдвоём")
