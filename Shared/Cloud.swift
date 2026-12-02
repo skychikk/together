@@ -3,8 +3,8 @@ import Foundation
 /// Связь с сервером Supabase через его функции (см. supabase.sql).
 enum Cloud {
     // Заполняется из Supabase → Project Settings → API Keys. Publishable-ключ можно хранить в приложении.
-    static let url = "https://YOUR-PROJECT.supabase.co"
-    static let key = "sb_publishable_YOUR-KEY"
+    static let url = "https://wtnffiydgtuxhdplitcm.supabase.co"
+    static let key = "sb_publishable_EB5CNSJq6tTdYtTmA3BitQ_2b29uvAs"
 
     struct Row: Decodable {
         let day: String

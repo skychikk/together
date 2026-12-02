@@ -24,9 +24,9 @@ alter table public.memories enable row level security;
 create or replace function public.list_memories(p_pair text)
 returns table(day text, caption text, has_photo boolean, ver bigint)
 language sql security definer set search_path = public as $$
-  select to_char(day, 'YYYY-MM-DD'), caption, thumb is not null,
-         (extract(epoch from updated_at) * 1000)::bigint
-  from memories where pair = p_pair;
+  select to_char(m.day, 'YYYY-MM-DD'), m.caption, m.thumb is not null,
+         (extract(epoch from m.updated_at) * 1000)::bigint
+  from memories m where m.pair = p_pair;
 $$;
 
 create or replace function public.get_photo(p_pair text, p_day text, p_kind text)
