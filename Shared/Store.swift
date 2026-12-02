@@ -19,13 +19,26 @@ struct Memory: Codable {
 final class Store: ObservableObject {
     static let group = "group.com.vlad.together"
     static let groupDir = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)
-    static var dir: URL { groupDir ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    static var baseDirectory: URL { groupDir ?? FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0] }
+    static func accountDirectory(_ id: UUID) -> URL {
+        baseDirectory.appendingPathComponent("accounts", isDirectory: true)
+            .appendingPathComponent(id.uuidString.lowercased(), isDirectory: true)
+    }
+    static var dir: URL {
+        if let scope = defaults.string(forKey: "account.active"), let id = UUID(uuidString: scope) {
+            return accountDirectory(id)
+        }
+        return defaults.bool(forKey: "account.claimed") ? baseDirectory.appendingPathComponent("guest", isDirectory: true) : baseDirectory
+    }
+    private let workingDirectory: URL
+    private var isCurrentScope: Bool { workingDirectory == Store.dir }
     static var defaults: UserDefaults { UserDefaults(suiteName: group) ?? .standard }
     /// "boy", "girl" или "" — у каждого телефона своя.
     static var role: String { defaults.string(forKey: "role") ?? "" }
 
     @Published var startDate: Date? {
         didSet {
+            guard isCurrentScope else { return }
             Store.defaults.set(startDate, forKey: "start")
             WidgetCenter.shared.reloadAllTimelines()
             if !applyingRemote, let pair, let startDate {
@@ -36,6 +49,7 @@ final class Store: ObservableObject {
     /// Секретный код пары: у обоих телефонов одинаковый.
     @Published var pair: String? {
         didSet {
+            guard isCurrentScope else { return }
             Store.defaults.set(pair, forKey: "pair")
             // Новая пара: всё своё отправить туда заново, иначе синхронизация сочтёт эти дни удалёнными.
             if pair != oldValue {
@@ -54,6 +68,7 @@ final class Store: ObservableObject {
     private var applyingRemote = false
 
     init() {
+        workingDirectory = Store.dir
         startDate = Store.defaults.object(forKey: "start") as? Date
         pair = Store.defaults.string(forKey: "pair")
         memories = Store.loadMemories()
@@ -69,8 +84,8 @@ final class Store: ObservableObject {
     }()
     static func key(_ d: Date) -> String { fmt.string(from: d) }
 
-    static func url(_ folder: String, _ key: String) -> URL {
-        let d = dir.appendingPathComponent(folder)
+    static func url(_ folder: String, _ key: String, in directory: URL = Store.dir) -> URL {
+        let d = directory.appendingPathComponent(folder)
         try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
         return d.appendingPathComponent(key + ".jpg")
     }
@@ -82,14 +97,15 @@ final class Store: ObservableObject {
     }
 
     private func commit(_ next: [String: Memory]) throws {
-        try JSONEncoder().encode(next).write(to: Store.memoriesURL, options: .atomic)
+        try FileManager.default.createDirectory(at: workingDirectory, withIntermediateDirectories: true)
+        try JSONEncoder().encode(next).write(to: workingDirectory.appendingPathComponent("memories.json"), options: .atomic)
         memories = next
-        WidgetCenter.shared.reloadAllTimelines()
+        if isCurrentScope { WidgetCenter.shared.reloadAllTimelines() }
     }
 
-    private static func removeFiles(_ k: String) {
-        try? FileManager.default.removeItem(at: url("photos", k))
-        try? FileManager.default.removeItem(at: url("thumbs", k))
+    private func removeFiles(_ k: String) {
+        try? FileManager.default.removeItem(at: Store.url("photos", k, in: workingDirectory))
+        try? FileManager.default.removeItem(at: Store.url("thumbs", k, in: workingDirectory))
     }
 
     // MARK: изменения
@@ -97,12 +113,13 @@ final class Store: ObservableObject {
     /// Сохраняет на телефон, потом пробует отправить. Возвращает текст, если отправить не вышло.
     @MainActor
     func save(_ date: Date, caption: String, note: String, image: UIImage?) async throws -> String? {
+        guard isCurrentScope else { throw CancellationError() }
         let k = Store.key(date)
         if let image {
             guard let full = image.resized(1600).jpegData(compressionQuality: 0.8),
                   let thumb = image.resized(500).jpegData(compressionQuality: 0.8) else { throw CocoaError(.fileWriteUnknown) }
-            try full.write(to: Store.url("photos", k), options: .atomic)
-            try thumb.write(to: Store.url("thumbs", k), options: .atomic)
+            try full.write(to: Store.url("photos", k, in: workingDirectory), options: .atomic)
+            try thumb.write(to: Store.url("thumbs", k, in: workingDirectory), options: .atomic)
         }
         var next = memories
         let old = memories[k]
@@ -125,6 +142,7 @@ final class Store: ObservableObject {
     /// Удаляет и на сервере, и на телефоне. Без интернета не удаляет, чтобы день не «воскрес» при синхронизации.
     @MainActor
     func remove(_ date: Date) async throws {
+        guard isCurrentScope else { throw CancellationError() }
         let k = Store.key(date)
         if let pair, memories[k]?.synced == true {
             let _: Int = try await Cloud.call("delete_memory", ["p_pair": pair, "p_day": k])
@@ -132,12 +150,13 @@ final class Store: ObservableObject {
         var next = memories
         next[k] = nil
         try commit(next)
-        Store.removeFiles(k)
+        removeFiles(k)
     }
 
     private func push(_ k: String, _ m: Memory, _ pair: String) async throws -> Memory {
-        let thumb = m.hasPhoto ? (try? Data(contentsOf: Store.url("thumbs", k)))?.base64EncodedString() : nil
-        let photo = m.hasPhoto ? (try? Data(contentsOf: Store.url("photos", k)))?.base64EncodedString() : nil
+        guard isCurrentScope else { throw CancellationError() }
+        let thumb = m.hasPhoto ? (try? Data(contentsOf: Store.url("thumbs", k, in: workingDirectory)))?.base64EncodedString() : nil
+        let photo = m.hasPhoto ? (try? Data(contentsOf: Store.url("photos", k, in: workingDirectory)))?.base64EncodedString() : nil
         let ver: Int64 = try await Cloud.call("save_memory", [
             "p_pair": pair, "p_day": k, "p_caption": m.caption, "p_thumb": thumb, "p_photo": photo,
             // Отправляем только свою заметку; null не трогает заметку второго.
@@ -154,13 +173,17 @@ final class Store: ObservableObject {
 
     @MainActor
     func sync() async {
-        guard let pair, !syncing else { return }
+        guard let pair, !syncing, isCurrentScope else { return }
         syncing = true
         defer { syncing = false }
         await Thoughts.refresh()
+        guard isCurrentScope else { return }
         await Moods.refresh()
+        guard isCurrentScope else { return }
         await DayNotes.refresh()
+        guard isCurrentScope else { return }
         await ImportantDates.refresh()
+        guard isCurrentScope else { return }
         partnerThought = Thoughts.recent()
         cloudVersion += 1
         WidgetCenter.shared.reloadAllTimelines()
@@ -175,6 +198,7 @@ final class Store: ObservableObject {
 
             // 2. Дата начала: у кого есть — та и общая.
             let remoteStart: String? = try await Cloud.call("get_start", ["p_pair": pair])
+            guard isCurrentScope else { return }
             if let remoteStart, let d = Store.fmt.date(from: remoteStart) {
                 if startDate.map(Store.key) != remoteStart {
                     applyingRemote = true
@@ -190,18 +214,18 @@ final class Store: ObservableObject {
             let remoteKeys = Set(rows.map(\.day))
             for (k, m) in next where m.synced == true && !remoteKeys.contains(k) {
                 next[k] = nil   // удалили на другом телефоне
-                Store.removeFiles(k)
+                removeFiles(k)
             }
             for r in rows where next[r.day]?.ver != r.ver {
                 if r.has_photo {
                     for (kind, folder) in [("thumb", "thumbs"), ("photo", "photos")] {
                         let b64: String? = try await Cloud.call("get_photo", ["p_pair": pair, "p_day": r.day, "p_kind": kind])
                         if let b64, let data = Data(base64Encoded: b64) {
-                            try data.write(to: Store.url(folder, r.day), options: .atomic)
+                            try data.write(to: Store.url(folder, r.day, in: workingDirectory), options: .atomic)
                         }
                     }
                 } else {
-                    Store.removeFiles(r.day)
+                    removeFiles(r.day)
                 }
                 next[r.day] = Memory(caption: r.caption, hasPhoto: r.has_photo, synced: true, ver: r.ver,
                                      noteBoy: r.note_boy, noteGirl: r.note_girl)

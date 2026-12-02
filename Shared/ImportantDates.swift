@@ -43,7 +43,8 @@ enum ImportantDates {
     /// Скачивает список и заново ставит напоминания. Без интернета остаётся прошлый список.
     static func refresh() async {
         guard let pair = Store.defaults.string(forKey: "pair"),
-              let list: [ImportantDate] = try? await Cloud.call("list_dates", ["p_pair": pair]) else { return }
+              let list: [ImportantDate] = try? await Cloud.call("list_dates", ["p_pair": pair]),
+              Store.defaults.string(forKey: "pair") == pair else { return }
         Store.defaults.set(try? JSONEncoder().encode(list), forKey: "importantDates")
         scheduleReminders(list)
     }

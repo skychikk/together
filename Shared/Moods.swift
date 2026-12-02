@@ -61,7 +61,8 @@ enum Moods {
     /// Скачивает настроения обоих. Без интернета остаются прошлые.
     static func refresh() async {
         guard let pair = Store.defaults.string(forKey: "pair"),
-              let rows: [Row] = try? await Cloud.call("get_moods", ["p_pair": pair]) else { return }
+              let rows: [Row] = try? await Cloud.call("get_moods", ["p_pair": pair]),
+              Store.defaults.string(forKey: "pair") == pair else { return }
         for r in rows { Daily.remember("mood", r.from_role, r.mood, ms: r.ms) }
     }
 }
@@ -86,7 +87,8 @@ enum DayNotes {
 
     static func refresh() async {
         guard let pair = Store.defaults.string(forKey: "pair"),
-              let rows: [Row] = try? await Cloud.call("get_day_notes", ["p_pair": pair]) else { return }
+              let rows: [Row] = try? await Cloud.call("get_day_notes", ["p_pair": pair]),
+              Store.defaults.string(forKey: "pair") == pair else { return }
         for r in rows { Daily.remember("note", r.from_role, r.body, ms: r.ms) }
     }
 }

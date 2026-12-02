@@ -68,6 +68,7 @@ enum Thoughts {
     static func refresh() async {
         guard let pair = Store.defaults.string(forKey: "pair"), let other = partnerRole,
               let rows: [Row] = try? await Cloud.call("get_thoughts", ["p_pair": pair]),
+              Store.defaults.string(forKey: "pair") == pair,
               let row = rows.first(where: { $0.from_role == other }) else { return }
         Store.defaults.set(Date(timeIntervalSince1970: Double(row.ms) / 1000), forKey: "partnerThought")
         Store.defaults.set(row.kind ?? "heart", forKey: "partnerThoughtKind")
