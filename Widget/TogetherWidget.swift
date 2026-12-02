@@ -23,8 +23,65 @@ struct TogetherWidgetView: View {
     let entry: Entry
 
     var body: some View {
+        switch family {
+        case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+            lockScreen.containerBackground(.clear, for: .widget)
+        default:
+            home
+        }
+    }
+
+    // MARK: экран блокировки (iOS сам красит в цвет часов)
+
+    @ViewBuilder private var lockScreen: some View {
         let start = Store.defaults.object(forKey: "start") as? Date
-        VStack(alignment: .leading, spacing: 2) {
+        let total = start.map { Together.parts(from: $0, to: entry.date).total }
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: "heart.fill").font(.caption2)
+                    Text(total.map(String.init) ?? "?")
+                        .font(.system(.title3, design: .rounded).bold())
+                        .minimumScaleFactor(0.5)
+                }
+            }
+        case .accessoryInline:
+            if let total {
+                Text("❤️ \(total) \(Together.word(total, "день", "дня", "дней")) вместе")
+            } else {
+                Text("❤️ Укажи дату в приложении")
+            }
+        default:   // прямоугольный
+            VStack(alignment: .leading, spacing: 1) {
+                if let total {
+                    Text("❤️ \(total) \(Together.word(total, "день", "дня", "дней")) вместе").font(.headline)
+                } else {
+                    Text("❤️ Укажи дату в приложении").font(.headline)
+                }
+                if let mood = Moods.today(Thoughts.partnerRole, now: entry.date) {
+                    Text("\(Thoughts.pronoun): \(mood.emoji) \(mood.text(for: Thoughts.partnerRole))")
+                }
+                if let thought = Thoughts.recent(now: entry.date) {
+                    Text("💗 \(Thoughts.title) в ") + Text(thought, style: .time)
+                } else if let start {
+                    let m = Together.nextMilestone(from: start, now: entry.date)
+                    Text("До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))")
+                }
+            }
+            .font(.caption)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+
+    // MARK: главный экран
+
+    private var home: some View {
+        let start = Store.defaults.object(forKey: "start") as? Date
+        return VStack(alignment: .leading, spacing: 2) {
             if let mood = Moods.today(Thoughts.partnerRole, now: entry.date) {
                 Text("\(Thoughts.pronoun): \(mood.emoji) \(mood.text(for: Thoughts.partnerRole))")
                     .font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
@@ -73,6 +130,6 @@ struct TogetherWidget: Widget {
         StaticConfiguration(kind: "TogetherWidget", provider: Provider()) { TogetherWidgetView(entry: $0) }
             .configurationDisplayName("Мы вместе")
             .description("Сколько дней вы вместе и ваше фото")
-            .supportedFamilies([.systemSmall, .systemMedium])
+            .supportedFamilies([.systemSmall, .systemMedium, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
