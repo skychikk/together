@@ -10,6 +10,7 @@ struct TogetherApp: App {
         WindowGroup {
             TabView {
                 CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }
+                TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }
                 CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }
             }
             .environmentObject(store)
@@ -27,7 +28,7 @@ struct TogetherApp: App {
 struct CounterView: View {
     @EnvironmentObject var store: Store
     @State private var showPair = false
-    @State private var sent = false
+    @State private var sent: String?
     @State private var sending = false
     @State private var error: String?
     @State private var pickMood = false
@@ -84,7 +85,7 @@ struct CounterView: View {
     }
 
     @ViewBuilder private var moodRow: some View {
-        let _ = store.moodsVersion
+        let _ = store.cloudVersion
         let mine = Moods.today(Store.role)
         Button { pickMood = true } label: {
             Text(mine.map { "Моё настроение: \($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать настроение дня")
@@ -99,27 +100,35 @@ struct CounterView: View {
     }
 
     @ViewBuilder private var thoughtButton: some View {
-        Button {
-            sending = true
-            Task {
-                do {
-                    try await Thoughts.send()
-                    sent = true
-                } catch {
-                    self.error = error.localizedDescription
+        HStack(spacing: 8) {
+            ForEach(Thoughts.kinds, id: \.id) { kind in
+                Button {
+                    sending = true
+                    Task {
+                        do {
+                            try await Thoughts.send(kind)
+                            sent = kind.id
+                        } catch {
+                            self.error = error.localizedDescription
+                        }
+                        sending = false
+                    }
+                } label: {
+                    VStack(spacing: 2) {
+                        Text(kind.emoji).font(.title2)
+                        Text(sent == kind.id ? "Отправлено" : kind.button)
+                            .font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                    }
+                    .frame(maxWidth: .infinity)
                 }
-                sending = false
+                .buttonStyle(.bordered)
+                .tint(.pink)
             }
-        } label: {
-            Label(sent ? "Отправлено 💗" : "Думаю о тебе", systemImage: "heart.fill")
-                .frame(maxWidth: .infinity)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.pink)
         .disabled(sending)
         .padding(.top, 24)
         if let thought = store.partnerThought {
-            (Text("💗 \(Thoughts.title) — в ") + Text(thought, style: .time))
+            (Text("\(Thoughts.title) — в ") + Text(thought, style: .time))
                 .font(.subheadline).foregroundStyle(.pink)
         }
     }
@@ -143,7 +152,7 @@ struct MoodPicker: View {
                             Task {
                                 do {
                                     try await Moods.set(mood)
-                                    store.moodsVersion += 1
+                                    store.cloudVersion += 1
                                     dismiss()
                                 } catch {
                                     self.error = error.localizedDescription

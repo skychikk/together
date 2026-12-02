@@ -10,6 +10,7 @@ struct Provider: TimelineProvider {
         Task {
             await Thoughts.refresh()
             await Moods.refresh()
+            await DayNotes.refresh()
             // Проверяем «думаю о тебе» раз в 15 минут (чаще iPhone всё равно не даст), счётчик — в полночь.
             let midnight = Calendar.current.startOfDay(for: .now.addingTimeInterval(86_400))
             let next = min(midnight, .now.addingTimeInterval(15 * 60))
@@ -64,7 +65,7 @@ struct TogetherWidgetView: View {
                     Text("\(Thoughts.pronoun): \(mood.emoji) \(mood.text(for: Thoughts.partnerRole))")
                 }
                 if let thought = Thoughts.recent(now: entry.date) {
-                    Text("💗 \(Thoughts.title) в ") + Text(thought, style: .time)
+                    Text("\(Thoughts.title) в ") + Text(thought, style: .time)
                 } else if let start {
                     let m = Together.nextMilestone(from: start, now: entry.date)
                     Text("До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))")
@@ -87,7 +88,7 @@ struct TogetherWidgetView: View {
                     .font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
             }
             if let thought = Thoughts.recent(now: entry.date) {
-                Text("💗 \(Thoughts.title)").font(.caption2.bold())
+                Text(Thoughts.title).font(.caption2.bold()).lineLimit(1).minimumScaleFactor(0.7)
                 (Text("в ") + Text(thought, style: .time)).font(.caption2)
                     .padding(.bottom, 4)
             }
@@ -99,8 +100,14 @@ struct TogetherWidgetView: View {
                     .minimumScaleFactor(0.5)
                 Text(Together.word(total, "день", "дня", "дней")).font(.caption)
                 if family == .systemMedium {
-                    let m = Together.nextMilestone(from: start, now: entry.date)
-                    Text("До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))")
+                    if let note = DayNotes.today(Thoughts.partnerRole, now: entry.date) {
+                        Text("✉️ «\(note)»").font(.caption2).lineLimit(2).padding(.top, 4)
+                    }
+                    // Ближайшее событие: круглая дата отношений или важная дата — что раньше.
+                    let milestone = Together.nextMilestone(from: start, now: entry.date)
+                    let m = ImportantDates.nearest(now: entry.date).flatMap { $0.daysLeft < milestone.daysLeft ? $0 : nil } ?? milestone
+                    Text(verbatim: m.daysLeft == 0 ? "Сегодня: «\(m.title)» 🎉"
+                         : "До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))")
                         .font(.caption2).padding(.top, 4)
                 }
             } else if Store.groupDir == nil {

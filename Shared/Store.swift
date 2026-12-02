@@ -49,8 +49,8 @@ final class Store: ObservableObject {
     @Published var syncError: String?
     /// Когда второй последний раз нажал «Думаю о тебе» (за последние сутки).
     @Published var partnerThought: Date? = Thoughts.recent()
-    /// Меняется после синхронизации настроений, чтобы экран перерисовался.
-    @Published var moodsVersion = 0
+    /// Меняется после синхронизации настроений, записок и дат, чтобы экраны перерисовались.
+    @Published var cloudVersion = 0
     private var applyingRemote = false
 
     init() {
@@ -159,8 +159,10 @@ final class Store: ObservableObject {
         defer { syncing = false }
         await Thoughts.refresh()
         await Moods.refresh()
+        await DayNotes.refresh()
+        await ImportantDates.refresh()
         partnerThought = Thoughts.recent()
-        moodsVersion += 1
+        cloudVersion += 1
         WidgetCenter.shared.reloadAllTimelines()
         do {
             var next = memories

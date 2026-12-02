@@ -40,4 +40,17 @@ enum Together {
             ? ("\(y) \(word(y, "год", "года", "лет")) вместе", toAnn)
             : ("\(hundred) дней вместе", toHundred)
     }
+
+    /// Ближайшая годовщина важной даты: сколько дней до неё (сегодня — 0) и сколько лет исполнится.
+    /// Если дата ещё впереди — дни до неё самой и 0 лет.
+    static func nextAnniversary(of day: Date, now: Date = .now, cal: Calendar = .current) -> (daysLeft: Int, years: Int) {
+        let d = cal.startOfDay(for: day), n = cal.startOfDay(for: now)
+        var years = max(0, cal.dateComponents([.year], from: d, to: n).year ?? 0)
+        var next = cal.date(byAdding: .year, value: years, to: d)!
+        if next < n {
+            years += 1
+            next = cal.date(byAdding: .year, value: years, to: d)!
+        }
+        return (cal.dateComponents([.day], from: n, to: next).day ?? 0, years)
+    }
 }

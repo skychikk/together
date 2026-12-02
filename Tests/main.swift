@@ -20,4 +20,11 @@ assert(m.title == "500 дней вместе" && m.daysLeft == 70, "\(m)")
 let m2 = Together.nextMilestone(from: d(2024, 1, 15), now: d(2025, 12, 20), cal: cal)
 assert(m2.title == "2 года вместе" && m2.daysLeft == 26, "\(m2)")
 
+let a1 = Together.nextAnniversary(of: d(2024, 2, 14), now: d(2025, 3, 20), cal: cal)
+assert(a1.daysLeft == 331 && a1.years == 2, "\(a1)")
+let a2 = Together.nextAnniversary(of: d(2024, 2, 14), now: d(2025, 2, 14), cal: cal)
+assert(a2.daysLeft == 0 && a2.years == 1, "\(a2)")
+let a3 = Together.nextAnniversary(of: d(2026, 1, 1), now: d(2025, 12, 20), cal: cal)
+assert(a3.daysLeft == 12 && a3.years == 0, "\(a3)")
+
 print("Counter math OK")
