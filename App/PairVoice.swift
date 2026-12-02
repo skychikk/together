@@ -66,6 +66,7 @@ struct PairVoice: View {
                 }
             }
         }
+        .themed()
         .navigationTitle("Голосовые записки")
         .refreshable { await refresh(report: true) }
         .task(id: store.pair) {

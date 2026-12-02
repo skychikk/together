@@ -1,0 +1,78 @@
+import SwiftUI
+
+/// Кнопка-карточка: мягкий фон, тень в цвет темы, пружинит при нажатии.
+struct CuteButtonStyle: ButtonStyle {
+    var filled = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        let pressed = configuration.isPressed
+        configuration.label
+            .padding(.vertical, 10).padding(.horizontal, 12)
+            .foregroundStyle(filled ? Color.white : Color.primary)
+            .background {
+                RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    .fill(filled ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(.background))
+                    .shadow(color: Color.love.opacity(pressed ? 0.12 : 0.25), radius: pressed ? 3 : 9, y: pressed ? 1 : 4)
+            }
+            .scaleEffect(pressed ? 0.92 : 1)
+            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: pressed)
+    }
+}
+
+extension View {
+    /// Белая карточка с мягкой тенью.
+    func card() -> some View {
+        padding()
+            .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .shadow(color: Color.love.opacity(0.15), radius: 10, y: 4)
+    }
+}
+
+/// Сердечки, которые медленно всплывают на фоне.
+struct FloatingHearts: View {
+    var count = 14
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                let w = Double(size.width), h = Double(size.height)
+                guard w > 0, h > 0 else { return }
+                for i in 0..<count {
+                    let seed = Double(i) * 1.37
+                    let speed = 14 + Double(i % 5) * 5
+                    let y = h + 30 - (t * speed + seed * 211).truncatingRemainder(dividingBy: h + 60)
+                    let x = (seed * 97).truncatingRemainder(dividingBy: w) + sin(t * 0.6 + seed) * 16
+                    context.opacity = 0.10 + Double(i % 3) * 0.05
+                    let heart = Text(Image(systemName: "heart.fill"))
+                        .font(.system(size: 10 + Double(i % 4) * 6))
+                        .foregroundStyle(Color.love)
+                    context.draw(heart, at: CGPoint(x: x, y: y))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Взрыв из эмодзи при отправке касания.
+struct EmojiBurst: View {
+    let emoji: String
+    @State private var go = false
+
+    var body: some View {
+        ZStack {
+            ForEach(0..<8, id: \.self) { i in
+                let angle = Double(i) / 8 * 2 * .pi
+                Text(emoji).font(.title2)
+                    .offset(x: go ? cos(angle) * 70 : 0, y: go ? sin(angle) * 70 - 40 : 0)
+                    .scaleEffect(go ? 0.4 : 1.2)
+                    .opacity(go ? 0 : 1)
+            }
+        }
+        .allowsHitTesting(false)
+        .onAppear { withAnimation(.easeOut(duration: 0.9)) { go = true } }
+    }
+}

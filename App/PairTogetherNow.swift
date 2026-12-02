@@ -45,6 +45,7 @@ struct PairTogetherNow: View {
                 }
             }
         }
+        .themed()
         .navigationTitle("Сейчас вдвоём")
         .task(id: store.pair) { await connect() }
         .task(id: picker) { await setWallpaper() }
@@ -69,7 +70,7 @@ struct PairTogetherNow: View {
         }
         .frame(maxWidth: .infinity, minHeight: 165)
         .foregroundStyle(.white)
-        .background(together ? Color.purple.gradient : Color.pink.gradient, in: shape)
+        .background(together ? Color.purple.gradient : Color.love.gradient, in: shape)
         .contentShape(shape)
         .animation(reduceMotion ? nil : .spring(response: 0.4), value: together)
         .sensoryFeedback(.success, trigger: together) { _, newValue in newValue }

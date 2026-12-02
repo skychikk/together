@@ -76,6 +76,7 @@ struct PairMessages: View {
                 }
             }
         }
+        .themed()
         .navigationTitle("Послания")
         .navigationDestination(isPresented: $showPaired) { PairTogetherNow() }
         .toolbar {
@@ -187,6 +188,7 @@ private struct PairMessageComposer: View {
                 if loading || busy { ProgressView() }
                 if let error { Text(error).foregroundStyle(.red) }
             }
+            .themed()
             .navigationTitle(kind.title)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {

@@ -27,6 +27,7 @@ private struct TogetherHome: View {
     @State private var activeTab = 0
     @State private var widgetMessage: String?
     @State private var banner: String?
+    @AppStorage(Theme.key, store: Store.defaults) private var themeID = "rose"
     @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
@@ -39,6 +40,10 @@ private struct TogetherHome: View {
             NavigationStack { PairMessages(fromWidget: $widgetMessage) }
                 .tabItem { Label("Послания", systemImage: "envelope") }.tag(4)
         }
+        .id(themeID)  // новая тема — перерисовать все вкладки
+        .fontDesign(.rounded)
+        .preferredColorScheme(Theme.current.dark ? .dark : nil)
+        .sheet(isPresented: $store.showAppearance) { PairIcons().tint(.love).fontDesign(.rounded) }
         .onAppear { PairSpace.prepareDevice() }
         .onOpenURL { url in
             guard url.scheme == "together-couple", let action = url.host else { return }
@@ -50,13 +55,13 @@ private struct TogetherHome: View {
             }
         }
         .environmentObject(store)
-        .tint(.pink)
+        .tint(.love)
         .fullScreenCover(isPresented: Binding(
             get: { profileName.isEmpty }, set: { _ in }
         )) {
             PairProfile(firstRun: true)
                 .interactiveDismissDisabled()
-                .tint(.pink)
+                .tint(.love)
         }
         // Каждый раз, когда приложение открывают, подтягиваем изменения второго телефона.
         .onChange(of: scenePhase, initial: true) { _, phase in
@@ -80,8 +85,8 @@ private struct TogetherHome: View {
                     .font(.headline)
                     .padding(.horizontal, 18).padding(.vertical, 12)
                     .background(.thinMaterial, in: Capsule())
-                    .overlay(Capsule().stroke(Color.pink.opacity(0.4)))
-                    .shadow(color: .pink.opacity(0.25), radius: 12, y: 4)
+                    .overlay(Capsule().stroke(Color.love.opacity(0.4)))
+                    .shadow(color: .love.opacity(0.25), radius: 12, y: 4)
                     .padding(.top, 6)
                     .transition(.move(edge: .top).combined(with: .opacity))
                     .onTapGesture { self.banner = nil }
@@ -118,56 +123,47 @@ struct CounterView: View {
     @EnvironmentObject var store: Store
     @State private var showPair = false
     @State private var showProfile = false
-    @State private var showIcons = false
     @State private var showAccount = false
     @State private var sent: String?
     @State private var sending = false
     @State private var error: String?
     @State private var pickMood = false
+    @State private var appeared = false
+    @State private var burst: String?
+    @State private var burstID = UUID()
 
     var body: some View {
         NavigationStack {
-            VStack(spacing: 16) {
-                Spacer()
-                CoupleHeader()
-                if let start = store.startDate {
-                    let total = Together.parts(from: start).total
-                    let m = Together.nextMilestone(from: start)
-                    Text("\(total)")
-                        .font(.system(size: 76, weight: .bold, design: .rounded))
-                        .foregroundStyle(.pink)
-                    Text(Together.word(total, "день", "дня", "дней")).font(.title2)
-                    Text(Together.longText(from: start)).font(.headline)
-                    Text("До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))")
-                        .font(.subheadline).foregroundStyle(.secondary)
-                        .padding(.top, 8)
-                } else {
-                    Text("❤️").font(.system(size: 80))
-                    Text("Укажи дату, когда всё началось").font(.headline)
+            ZStack {
+                FloatingHearts().ignoresSafeArea()
+                ScrollView {
+                    VStack(spacing: 18) {
+                        CoupleHeader().padding(.top, 4)
+                        counterCard
+                        if store.pair != nil {
+                            thoughtButton
+                            moodRow
+                        }
+                        DatePicker(
+                            "Начало отношений 💕",
+                            selection: Binding(get: { store.startDate ?? .now }, set: { store.startDate = $0 }),
+                            in: ...Date.now,
+                            displayedComponents: .date
+                        )
+                        .card()
+                    }
+                    .multilineTextAlignment(.center)
+                    .padding()
                 }
-                if store.pair != nil {
-                    thoughtButton
-                    moodRow
-                }
-                Spacer()
-                DatePicker(
-                    "Начало отношений",
-                    selection: Binding(get: { store.startDate ?? .now }, set: { store.startDate = $0 }),
-                    in: ...Date.now,
-                    displayedComponents: .date
-                )
-                .padding()
-                .background(.thinMaterial, in: RoundedRectangle(cornerRadius: 16))
             }
-            .multilineTextAlignment(.center)
-            .padding()
+            .themed()
             .navigationTitle("Мы")
             .toolbar {
                 Menu {
                     Button("Мой профиль", systemImage: "person.crop.circle") { showProfile = true }
                     Button("Аккаунт Together", systemImage: "person.badge.key") { showAccount = true }
-                    Button("Иконка приложения", systemImage: "paintpalette") { showIcons = true }
-                } label: { Label("Настройки", systemImage: "person.crop.circle") }
+                    Button("Оформление", systemImage: "paintpalette") { store.showAppearance = true }
+                } label: { Label("Настройки", systemImage: "gearshape") }
                 Button { showPair = true } label: {
                     Image(systemName: store.pair == nil ? "person.2.slash" : "person.2.fill")
                 }
@@ -175,62 +171,103 @@ struct CounterView: View {
             }
             .sheet(isPresented: $showPair) { PairView() }
             .sheet(isPresented: $showProfile) { PairProfile(firstRun: false) }
-            .sheet(isPresented: $showIcons) { PairIcons() }
             .sheet(isPresented: $showAccount) { TogetherAccountView() }
             .sheet(isPresented: $pickMood) { MoodPicker() }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
             } message: { Text(error ?? "") }
+            .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) { appeared = true } }
         }
+    }
+
+    @ViewBuilder private var counterCard: some View {
+        VStack(spacing: 6) {
+            if let start = store.startDate {
+                let total = Together.parts(from: start).total
+                let m = Together.nextMilestone(from: start)
+                Text("вместе уже").font(.subheadline).foregroundStyle(.secondary)
+                Text("\(total)")
+                    .font(.system(size: 76, weight: .heavy, design: .rounded))
+                    .foregroundStyle(Theme.current.gradient)
+                    .contentTransition(.numericText(value: Double(total)))
+                    .scaleEffect(appeared ? 1 : 0.6)
+                    .opacity(appeared ? 1 : 0)
+                Text(Together.word(total, "день", "дня", "дней")).font(.title2.weight(.semibold))
+                Text(Together.longText(from: start)).font(.headline).foregroundStyle(.secondary)
+                Label("До «\(m.title)» — \(m.daysLeft) \(Together.word(m.daysLeft, "день", "дня", "дней"))",
+                      systemImage: "gift.fill")
+                    .font(.subheadline.weight(.medium))
+                    .foregroundStyle(Color.love)
+                    .padding(.top, 6)
+            } else {
+                Image(systemName: "heart.fill")
+                    .font(.system(size: 70))
+                    .foregroundStyle(Theme.current.gradient)
+                    .symbolEffect(.pulse)
+                Text("Укажи дату, когда всё началось").font(.headline)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .card()
     }
 
     @ViewBuilder private var moodRow: some View {
         let _ = store.cloudVersion
         let mine = Moods.today(Store.role)
-        Button { pickMood = true } label: {
-            Text(mine.map { "Моё настроение: \($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать настроение дня")
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.bordered)
-        .tint(.pink)
-        if let partner = Moods.today(Thoughts.partnerRole) {
-            Text("\(Thoughts.pronoun): \(partner.emoji) \(partner.text(for: Thoughts.partnerRole))")
-                .font(.subheadline)
+        VStack(spacing: 10) {
+            Button { pickMood = true } label: {
+                Text(mine.map { "Моё настроение: \($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать настроение дня ✨")
+                    .font(.headline)
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(CuteButtonStyle(filled: true))
+            if let partner = Moods.today(Thoughts.partnerRole) {
+                Text("\(Thoughts.pronoun): \(partner.emoji) \(partner.text(for: Thoughts.partnerRole))")
+                    .font(.subheadline)
+                    .padding(.horizontal, 14).padding(.vertical, 6)
+                    .background(Color.love.opacity(0.12), in: Capsule())
+            }
         }
     }
 
     @ViewBuilder private var thoughtButton: some View {
-        HStack(spacing: 8) {
-            ForEach(Thoughts.kinds, id: \.id) { kind in
-                Button {
-                    sending = true
-                    Task {
-                        do {
-                            try await Thoughts.send(kind)
-                            sent = kind.id
-                        } catch {
-                            self.error = error.localizedDescription
+        VStack(spacing: 10) {
+            Text("Пошли нежность 💌").font(.headline)
+            HStack(spacing: 8) {
+                ForEach(Thoughts.kinds, id: \.id) { kind in
+                    Button {
+                        burst = kind.id
+                        burstID = UUID()
+                        UIImpactFeedbackGenerator(style: kind.id == "buzz" ? .heavy : .medium).impactOccurred()
+                        sending = true
+                        Task {
+                            do {
+                                try await Thoughts.send(kind)
+                                withAnimation { sent = kind.id }
+                            } catch {
+                                self.error = error.localizedDescription
+                            }
+                            sending = false
                         }
-                        sending = false
+                    } label: {
+                        VStack(spacing: 2) {
+                            Text(kind.emoji).font(.title2)
+                            Text(sent == kind.id ? "Готово 💕" : kind.button)
+                                .font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
+                        }
+                        .frame(maxWidth: .infinity)
                     }
-                } label: {
-                    VStack(spacing: 2) {
-                        Text(kind.emoji).font(.title2)
-                        Text(sent == kind.id ? "Отправлено" : kind.button)
-                            .font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
-                    }
-                    .frame(maxWidth: .infinity)
+                    .buttonStyle(CuteButtonStyle())
+                    .overlay { if burst == kind.id { EmojiBurst(emoji: kind.emoji).id(burstID) } }
                 }
-                .buttonStyle(.bordered)
-                .tint(.pink)
+            }
+            .disabled(sending)
+            if let thought = store.partnerThought {
+                (Text("\(Thoughts.title) — в ") + Text(thought, style: .time))
+                    .font(.subheadline).foregroundStyle(Color.love)
             }
         }
-        .disabled(sending)
-        .padding(.top, 24)
-        if let thought = store.partnerThought {
-            (Text("\(Thoughts.title) — в ") + Text(thought, style: .time))
-                .font(.subheadline).foregroundStyle(.pink)
-        }
+        .card()
     }
 }
 
@@ -265,7 +302,7 @@ struct MoodPicker: View {
                                 Text(mood.text(for: Store.role)).font(.subheadline)
                             }
                             .frame(maxWidth: .infinity, minHeight: 80)
-                            .background(Color.pink.opacity(Moods.today(Store.role) == mood ? 0.3 : 0.1),
+                            .background(Color.love.opacity(Moods.today(Store.role) == mood ? 0.3 : 0.1),
                                         in: RoundedRectangle(cornerRadius: 14))
                         }
                         .buttonStyle(.plain)
@@ -273,6 +310,7 @@ struct MoodPicker: View {
                 }
                 .padding()
             }
+            .themed()
             .disabled(busy)
             .overlay { if busy { ProgressView() } }
             .navigationTitle("Настроение дня")
@@ -350,6 +388,7 @@ struct PairView: View {
                     }
                 }
             }
+            .themed()
             .navigationTitle("Пара")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Готово") { dismiss() } }
@@ -410,6 +449,7 @@ struct CalendarView: View {
                     }
                 }
             }
+            .themed()
             .padding(.horizontal)
             .refreshable { await store.sync() }   // потянуть вниз — обновить
             .safeAreaInset(edge: .bottom) {
@@ -436,7 +476,7 @@ struct DayCell: View {
                 Image(uiImage: img).resizable().scaledToFill()
                     .overlay(Color.black.opacity(0.25))
             } else if memory != nil {
-                Color.pink.opacity(0.25)
+                Color.love.opacity(0.25)
             } else {
                 Color.secondary.opacity(0.08)
             }
@@ -449,7 +489,7 @@ struct DayCell: View {
         .clipShape(RoundedRectangle(cornerRadius: 10))
         .overlay {
             if Calendar.current.isDateInToday(date) {
-                RoundedRectangle(cornerRadius: 10).stroke(.pink, lineWidth: 2)
+                RoundedRectangle(cornerRadius: 10).stroke(.love, lineWidth: 2)
             }
         }
         .contentShape(Rectangle())
@@ -505,6 +545,7 @@ struct DayView: View {
                     Button("Удалить этот день", role: .destructive) { confirmDelete = true }
                 }
             }
+            .themed()
             .navigationTitle(date.formatted(date: .long, time: .omitted))
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -599,6 +640,7 @@ struct PairProfile: View {
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading)
                 }
             }
+            .themed()
             .navigationTitle(firstRun ? "Давай знакомиться 💗" : "Мой профиль")
             .toolbar {
                 if firstRun { Button("Вход") { showAccount = true } }
@@ -636,7 +678,7 @@ struct CoupleHeader: View {
             person(myName.isEmpty ? "Я" : myName, myAvatar)
             Image(systemName: "heart.fill")
                 .font(.title2)
-                .foregroundStyle(Color.pink.gradient)
+                .foregroundStyle(Color.love.gradient)
                 .symbolEffect(.pulse)
             person(partnerName.isEmpty ? (store.pair == nil ? "Пока никого" : "Ждём 💌") : partnerName, partnerAvatar)
         }
@@ -646,7 +688,7 @@ struct CoupleHeader: View {
         VStack(spacing: 4) {
             PairAvatar(name: name, data: avatar, size: 58)
                 .overlay(Circle().stroke(Color.white, lineWidth: 3))
-                .shadow(color: .pink.opacity(0.3), radius: 6, y: 3)
+                .shadow(color: .love.opacity(0.3), radius: 6, y: 3)
             Text(verbatim: name).font(.caption.weight(.semibold)).lineLimit(1)
         }
         .frame(width: 96)
@@ -660,7 +702,7 @@ struct PairAvatar: View {
 
     var body: some View {
         ZStack {
-            Circle().fill(.pink.gradient)
+            Circle().fill(Color.love.gradient)
             if let image = UIImage(data: data) {
                 Image(uiImage: image).resizable().scaledToFill()
             } else {

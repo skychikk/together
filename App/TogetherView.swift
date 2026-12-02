@@ -24,6 +24,7 @@ struct TogetherView: View {
                 questionSection
                 datesSection
             }
+            .themed()
             .navigationTitle("Вместе")
             .disabled(busy)
             .overlay { if busy { ProgressView() } }
@@ -100,7 +101,7 @@ struct TogetherView: View {
             .disabled(answer.trimmingCharacters(in: .whitespaces).isEmpty)
             if let theirs {
                 if let body = theirs.body {
-                    Text("\(Thoughts.pronoun): \(body)").foregroundStyle(.pink)
+                    Text("\(Thoughts.pronoun): \(body)").foregroundStyle(.love)
                 } else {
                     Text("\(Thoughts.pronoun) уже \(Thoughts.partner("ответил", "ответила")). Ответь сам(а), чтобы увидеть 🙈")
                         .foregroundStyle(.secondary)
@@ -126,7 +127,7 @@ struct TogetherView: View {
                         }
                     }
                     Spacer()
-                    Text(ImportantDates.label(d)).font(.caption).foregroundStyle(.pink)
+                    Text(ImportantDates.label(d)).font(.caption).foregroundStyle(.love)
                         .multilineTextAlignment(.trailing)
                 }
                 .swipeActions {
@@ -172,7 +173,7 @@ struct AddDateView: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack {
                             ForEach(ImportantDates.presets, id: \.self) { p in
-                                Button(p) { title = p }.buttonStyle(.bordered).tint(.pink)
+                                Button(p) { title = p }.buttonStyle(.bordered).tint(.love)
                             }
                         }
                     }
@@ -182,6 +183,7 @@ struct AddDateView: View {
                         .datePickerStyle(.graphical)
                 }
             }
+            .themed()
             .navigationTitle("Важная дата")
             .navigationBarTitleDisplayMode(.inline)
             .disabled(busy)

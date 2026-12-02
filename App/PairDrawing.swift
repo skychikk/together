@@ -2,26 +2,63 @@ import SwiftUI
 import UIKit
 
 struct PairDrawing: View {
+    private struct Stroke {
+        var color: Color
+        var points: [CGPoint]
+    }
+
+    private let palette: [Color] = [.love, .red, .orange, .yellow, .green, .mint, .blue, .purple, .brown, .black]
+
     let save: (Data) -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var lines: [[CGPoint]] = []
+    @State private var lines: [Stroke] = []
     @State private var segment: [CGPoint] = []
+    @State private var color: Color = .love
 
     var body: some View {
         NavigationStack {
-            GeometryReader { geometry in
-                drawingCanvas(lines + [segment]).background(.white)
-                    .gesture(DragGesture(minimumDistance: 0).onChanged {
-                        let size = geometry.size
-                        segment.append(CGPoint(
-                            x: max(0, min(1, $0.location.x / max(size.width, 1))),
-                            y: max(0, min(1, $0.location.y / max(size.height, 1)))
-                        ))
-                    }.onEnded { _ in lines.append(segment); segment = [] })
+            VStack(spacing: 14) {
+                GeometryReader { geometry in
+                    drawingCanvas(lines + [Stroke(color: color, points: segment)]).background(.white)
+                        .gesture(DragGesture(minimumDistance: 0).onChanged {
+                            let size = geometry.size
+                            segment.append(CGPoint(
+                                x: max(0, min(1, $0.location.x / max(size.width, 1))),
+                                y: max(0, min(1, $0.location.y / max(size.height, 1)))
+                            ))
+                        }.onEnded { _ in lines.append(Stroke(color: color, points: segment)); segment = [] })
+                }
+                .aspectRatio(1, contentMode: .fit)
+                .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
+                .shadow(color: Color.love.opacity(0.2), radius: 10, y: 4)
+
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 10) {
+                        ForEach(palette.indices, id: \.self) { i in
+                            let c = palette[i]
+                            Button { withAnimation(.spring(response: 0.3)) { color = c } } label: {
+                                Circle().fill(c).frame(width: 34, height: 34)
+                                    .overlay(Circle().stroke(.white, lineWidth: 3))
+                                    .shadow(color: c.opacity(0.5), radius: color == c ? 6 : 0)
+                                    .scaleEffect(color == c ? 1.2 : 1)
+                            }
+                            .accessibilityLabel("Цвет \(i + 1)")
+                        }
+                    }
+                    .padding(.horizontal, 4).padding(.vertical, 8)
+                }
+
+                Button("Стереть последний штрих", systemImage: "arrow.uturn.backward") {
+                    if !lines.isEmpty { lines.removeLast() }
+                }
+                .buttonStyle(CuteButtonStyle())
+                .disabled(lines.isEmpty)
+                Spacer()
             }
-            .aspectRatio(1, contentMode: .fit)
             .padding()
-            .navigationTitle("Рисунок для тебя")
+            .themed()
+            .navigationTitle("Рисунок для тебя 🎨")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
@@ -31,20 +68,17 @@ struct PairDrawing: View {
                     }.disabled(lines.isEmpty)
                 }
             }
-            .safeAreaInset(edge: .bottom) {
-                Button("Стереть последний штрих") { if !lines.isEmpty { lines.removeLast() } }
-                    .disabled(lines.isEmpty)
-            }
         }
     }
 
-    private func drawingCanvas(_ strokes: [[CGPoint]]) -> some View {
+    private func drawingCanvas(_ strokes: [Stroke]) -> some View {
         Canvas { context, size in
-            for points in strokes where !points.isEmpty {
+            for stroke in strokes where !stroke.points.isEmpty {
                 let path = Path { path in
-                    path.addLines(points.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) })
+                    path.addLines(stroke.points.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) })
                 }
-                context.stroke(path, with: .color(.pink), style: StrokeStyle(lineWidth: size.width / 80, lineCap: .round, lineJoin: .round))
+                context.stroke(path, with: .color(stroke.color),
+                               style: StrokeStyle(lineWidth: size.width / 80, lineCap: .round, lineJoin: .round))
             }
         }
     }

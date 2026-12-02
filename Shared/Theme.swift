@@ -1,0 +1,57 @@
+import SwiftUI
+
+/// Тема оформления: главный цвет, второй цвет градиента, тёмная ли она. Читают и приложение, и виджеты.
+struct Theme: Identifiable, Equatable {
+    let id: String
+    let name: String
+    let emoji: String
+    let accent: Color
+    let second: Color
+    let dark: Bool
+
+    static let key = "theme"
+
+    static let all = [
+        Theme(id: "rose", name: "Розовая", emoji: "🌸", accent: Color(red: 1.0, green: 0.37, blue: 0.56),
+              second: Color(red: 0.56, green: 0.36, blue: 0.97), dark: false),
+        Theme(id: "lavender", name: "Лавандовая", emoji: "💜", accent: Color(red: 0.6, green: 0.45, blue: 0.95),
+              second: Color(red: 0.95, green: 0.6, blue: 0.85), dark: false),
+        Theme(id: "mint", name: "Мятная", emoji: "🌿", accent: Color(red: 0.18, green: 0.72, blue: 0.6),
+              second: Color(red: 0.45, green: 0.6, blue: 0.95), dark: false),
+        Theme(id: "peach", name: "Персиковая", emoji: "🍑", accent: Color(red: 1.0, green: 0.48, blue: 0.4),
+              second: Color(red: 1.0, green: 0.74, blue: 0.42), dark: false),
+        Theme(id: "sky", name: "Небесная", emoji: "☁️", accent: Color(red: 0.27, green: 0.58, blue: 1.0),
+              second: Color(red: 0.62, green: 0.48, blue: 0.97), dark: false),
+        Theme(id: "night", name: "Ночная", emoji: "🌙", accent: Color(red: 0.98, green: 0.5, blue: 0.75),
+              second: Color(red: 0.3, green: 0.22, blue: 0.6), dark: true),
+    ]
+
+    static var current: Theme { all.first { $0.id == Store.defaults.string(forKey: key) } ?? all[0] }
+
+    var gradient: LinearGradient {
+        LinearGradient(colors: [accent, second], startPoint: .topLeading, endPoint: .bottomTrailing)
+    }
+    /// Нежный фон экранов.
+    var soft: LinearGradient {
+        LinearGradient(colors: [accent.opacity(dark ? 0.22 : 0.13), second.opacity(dark ? 0.18 : 0.1)],
+                       startPoint: .top, endPoint: .bottom)
+    }
+}
+
+extension Color {
+    /// Главный цвет выбранной темы (раньше везде был розовый).
+    static var love: Color { Theme.current.accent }
+}
+
+extension ShapeStyle where Self == Color {
+    static var love: Color { Theme.current.accent }
+}
+
+extension View {
+    /// Мягкий фон темы вместо серого фона списков.
+    func themed() -> some View {
+        scrollContentBackground(.hidden)
+            .background(Theme.current.soft.ignoresSafeArea())
+            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+    }
+}

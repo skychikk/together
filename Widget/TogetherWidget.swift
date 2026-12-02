@@ -125,7 +125,7 @@ struct TogetherWidgetView: View {
                 Image(uiImage: img).resizable().scaledToFill()
                     .overlay(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             } else {
-                LinearGradient(colors: [.pink, .purple], startPoint: .topLeading, endPoint: .bottomTrailing)
+                LinearGradient(colors: [Theme.current.accent, Theme.current.second], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
         }
     }

@@ -1,47 +1,91 @@
 import SwiftUI
 import UIKit
+import WidgetKit
 
+/// «Оформление»: тема (цвета приложения и виджетов) и иконка приложения.
 struct PairIcons: View {
     private struct Icon: Identifiable {
         let label: String
-        let systemImage: String
         let name: String?
         var id: String { name ?? "original" }
+        var preview: String { "Preview" + (name ?? "Original") }
     }
 
     private let icons = [
-        Icon(label: "Оригинальные сердца", systemImage: "heart.fill", name: nil),
-        Icon(label: "Мятные сердца", systemImage: "heart.circle.fill", name: "MintHearts"),
-        Icon(label: "Малиновые послания", systemImage: "bubble.left.and.bubble.right.fill", name: "BerryLetters")
+        Icon(label: "Розовая", name: nil),
+        Icon(label: "Лаванда", name: "LavenderHearts"),
+        Icon(label: "Мята", name: "MintHearts"),
+        Icon(label: "Персик", name: "PeachHearts"),
+        Icon(label: "Небо", name: "SkyHearts"),
+        Icon(label: "Ночь", name: "NightHearts"),
+        Icon(label: "Послания", name: "BerryLetters"),
     ]
+    private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
     @Environment(\.dismiss) private var dismiss
+    @AppStorage(Theme.key, store: Store.defaults) private var themeID = "rose"
     @State private var activeIcon = UIApplication.shared.alternateIconName
     @State private var changing = false
     @State private var problem = false
 
     var body: some View {
         NavigationStack {
-            List {
-                if UIApplication.shared.supportsAlternateIcons {
-                    ForEach(icons) { icon in
-                        Button { change(to: icon) } label: {
-                            HStack {
-                                Label(icon.label, systemImage: icon.systemImage)
-                                Spacer()
-                                if activeIcon == icon.name {
-                                    Image(systemName: "checkmark").accessibilityLabel("Выбрано")
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Тема 🎨").font(.title3.bold())
+                    LazyVGrid(columns: columns, spacing: 14) {
+                        ForEach(Theme.all) { theme in
+                            Button {
+                                withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { themeID = theme.id }
+                                WidgetCenter.shared.reloadAllTimelines()
+                            } label: {
+                                VStack(spacing: 6) {
+                                    Circle().fill(theme.gradient)
+                                        .frame(width: 58, height: 58)
+                                        .overlay(Text(theme.emoji).font(.title2))
+                                        .padding(4)
+                                        .overlay(Circle().stroke(theme.accent, lineWidth: themeID == theme.id ? 3 : 0))
+                                        .scaleEffect(themeID == theme.id ? 1.08 : 1)
+                                    Text(theme.name).font(.caption)
                                 }
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .card()
+
+                    Text("Иконка приложения 💞").font(.title3.bold()).padding(.top, 8)
+                    if UIApplication.shared.supportsAlternateIcons {
+                        LazyVGrid(columns: columns, spacing: 14) {
+                            ForEach(icons) { icon in
+                                Button { change(to: icon) } label: {
+                                    VStack(spacing: 6) {
+                                        Image(icon.preview).resizable().scaledToFit()
+                                            .frame(width: 64, height: 64)
+                                            .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
+                                            .padding(3)
+                                            .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous)
+                                                .stroke(Color.love, lineWidth: activeIcon == icon.name ? 3 : 0))
+                                        Text(icon.label).font(.caption)
+                                    }
+                                    .frame(maxWidth: .infinity)
+                                }
+                                .buttonStyle(.plain)
+                                .disabled(changing || activeIcon == icon.name)
                             }
                         }
-                        .disabled(changing || activeIcon == icon.name)
+                        .card()
+                    } else {
+                        Text("В этой установке iOS не разрешает менять иконку.").foregroundStyle(.secondary)
                     }
-                } else {
-                    Text("В этой установке iOS не разрешает менять иконку.")
-                        .foregroundStyle(.secondary)
+                    Text("Виджеты тоже перекрасятся в цвет темы (может занять минуту).")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
+                .padding()
             }
-            .navigationTitle("Иконка приложения")
+            .themed()
+            .navigationTitle("Оформление")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Готово") { dismiss() } }
             .alert("Не удалось поменять иконку", isPresented: $problem) { Button("OK") {} }

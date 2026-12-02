@@ -158,6 +158,7 @@ struct TogetherAccountView: View {
                         else if verifying { verifyForm }
                         else { credentialsForm }
                     }
+                    .themed()
                 }
             }
             .navigationTitle(title)
@@ -298,6 +299,7 @@ private struct AccountProfileForm: View {
             Button("Сохранить профиль") { submit(nickname, avatar) }
                 .disabled(loading || avatar.isEmpty || nickname.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
         }
+        .themed()
         .task(id: selection) {
             guard let selection else { loading = false; return }
             loading = true

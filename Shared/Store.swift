@@ -71,6 +71,8 @@ final class Store: ObservableObject {
     @Published var partnerThought: Date? = Thoughts.recent()
     /// Меняется после синхронизации настроений, записок и дат, чтобы экраны перерисовались.
     @Published var cloudVersion = 0
+    /// Открыто ли окно «Оформление» (живёт выше вкладок, чтобы не закрываться при смене темы).
+    @Published var showAppearance = false
     private var applyingRemote = false
 
     init() {
