@@ -3,11 +3,11 @@ import SwiftUI
 import WidgetKit
 
 enum QuickReaction: String, AppEnum, CaseIterable {
-    case heart, kiss, hug, buzz
+    case heart, kiss, hug, miss, buzz
 
     static var typeDisplayRepresentation = TypeDisplayRepresentation(name: "Касание")
     static var caseDisplayRepresentations: [Self: DisplayRepresentation] = [
-        .heart: "Сердце", .kiss: "Поцелуй", .hug: "Объятие", .buzz: "Вибрация"
+        .heart: "Сердце", .kiss: "Поцелуй", .hug: "Объятие", .miss: "Скучаю", .buzz: "Вибрация"
     ]
 
     var title: String {
@@ -15,6 +15,7 @@ enum QuickReaction: String, AppEnum, CaseIterable {
         case .heart: return "Сердце"
         case .kiss: return "Поцелуй"
         case .hug: return "Объятие"
+        case .miss: return "Скучаю"
         case .buzz: return "Вибрация"
         }
     }
@@ -24,6 +25,7 @@ enum QuickReaction: String, AppEnum, CaseIterable {
         case .heart: return "💗"
         case .kiss: return "😘"
         case .hug: return "🫂"
+        case .miss: return "🥺"
         case .buzz: return "✨"
         }
     }
@@ -40,23 +42,9 @@ struct SendQuickReaction: AppIntent {
     init(_ reaction: QuickReaction) { self.reaction = reaction }
 
     func perform() async throws -> some IntentResult {
-        let defaults = Store.defaults
-        guard let code = defaults.string(forKey: "pair"), let pair = UUID(uuidString: code),
-              let device = defaults.string(forKey: "pairSpace.device") else {
-            throw Cloud.Failure(errorDescription: "Открой «Мы» и подключи пару.")
-        }
-        let _: UUID = try await Cloud.call("pair_space_send", [
-            "p_pair": pair.uuidString,
-            "p_device": device,
-            "p_id": UUID().uuidString,
-            "p_kind": "signal_" + reaction.rawValue,
-            "p_name": defaults.string(forKey: "pairSpace.profile.name") ?? "",
-            "p_title": reaction.title,
-            "p_body": reaction.emoji,
-            "p_detail": "",
-            "p_payload": nil,
-            "p_visible_ms": Int64(Date.now.timeIntervalSince1970 * 1000)
-        ])
+        // Та же система, что и кнопки в приложении: партнёр увидит касание на своём виджете.
+        guard let kind = Thoughts.kinds.first(where: { $0.id == reaction.rawValue }) else { return .result() }
+        try await Thoughts.send(kind)
         return .result()
     }
 }

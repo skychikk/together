@@ -1,3 +1,4 @@
+import CryptoKit
 import Foundation
 
 enum PairSpace {
@@ -80,6 +81,40 @@ enum PairSpace {
         args["p_checked"] = checked as Any?
         let changed: Bool = try await Cloud.call("pair_space_update", args)
         if !changed { throw Cloud.Failure(errorDescription: "Запись уже удалена или доступна только автору.") }
+    }
+
+    /// Обмен профилями: отправляет своё имя и аватарку (если поменялись) и забирает профиль партнёра.
+    /// Возвращает true, если профиль партнёра обновился.
+    @discardableResult
+    static func syncProfiles() async -> Bool {
+        let d = Store.defaults
+        guard let pair = d.string(forKey: "pair"), UUID(uuidString: pair) != nil else { return false }
+        let name = d.string(forKey: profileName) ?? ""
+        let photo = d.data(forKey: avatar) ?? Data()
+        let stamp = SHA256.hash(data: Data((name + "|" + Store.role).utf8) + photo)
+            .map { String(format: "%02x", $0) }.joined()
+        let sentKey = "pairSpace.\(pair).profileSent"
+        if !name.isEmpty, d.string(forKey: sentKey) != stamp {
+            let sent = try? await send("room_profile", title: name, body: Store.role,
+                                       data: photo.isEmpty ? nil : photo, id: slot("profile", in: pair), pair: pair)
+            if sent != nil { d.set(stamp, forKey: sentKey) }
+        }
+        guard let rows = try? await list("room", pair: pair), d.string(forKey: "pair") == pair,
+              let other = rows.first(where: { $0.kind == "room_profile" && !$0.mine }) else { return false }
+        var changed = d.string(forKey: "partner.name") != other.title
+        d.set(other.title, forKey: "partner.name")
+        if d.double(forKey: "partner.avatarMs") != Double(other.created_ms) {
+            if !other.attachment {
+                d.removeObject(forKey: "partner.avatar")
+            } else if let data = try? await file(other, pair: pair) {
+                d.set(data, forKey: "partner.avatar")
+            } else {
+                return changed  // аватарка не скачалась, попробуем в следующий раз
+            }
+            d.set(Double(other.created_ms), forKey: "partner.avatarMs")
+            changed = true
+        }
+        return changed
     }
 
     static func slot(_ key: String, in pair: String) -> UUID {

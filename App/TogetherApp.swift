@@ -26,6 +26,7 @@ private struct TogetherHome: View {
     @StateObject private var store = Store()
     @State private var activeTab = 0
     @State private var widgetMessage: String?
+    @State private var banner: String?
     @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
@@ -61,6 +62,53 @@ private struct TogetherHome: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             if phase == .active { Task { await store.sync() } }
         }
+        // Пока приложение открыто, раз в 8 секунд проверяем касания и профиль партнёра.
+        .task {
+            while !Task.isCancelled {
+                if scenePhase == .active, store.pair != nil {
+                    await Thoughts.refresh()
+                    if let kind = Thoughts.takeNew() { show(kind) }
+                    store.partnerThought = Thoughts.recent()
+                    if await PairSpace.syncProfiles() { store.cloudVersion += 1 }
+                }
+                do { try await Task.sleep(for: .seconds(8)) } catch { break }
+            }
+        }
+        .overlay(alignment: .top) {
+            if let banner {
+                Text(verbatim: banner)
+                    .font(.headline)
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(.thinMaterial, in: Capsule())
+                    .overlay(Capsule().stroke(Color.pink.opacity(0.4)))
+                    .shadow(color: .pink.opacity(0.25), radius: 12, y: 4)
+                    .padding(.top, 6)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onTapGesture { self.banner = nil }
+            }
+        }
+        .animation(.spring(response: 0.45, dampingFraction: 0.75), value: banner)
+    }
+
+    /// Баннер и вибрация, когда партнёр прислал касание.
+    private func show(_ kind: Thoughts.Kind) {
+        let text = Thoughts.title
+        banner = text
+        if kind.id == "buzz" {
+            Task {
+                let haptic = UIImpactFeedbackGenerator(style: .heavy)
+                for _ in 0..<4 {
+                    haptic.impactOccurred()
+                    try? await Task.sleep(for: .milliseconds(220))
+                }
+            }
+        } else {
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(4))
+            if banner == text { banner = nil }
+        }
     }
 }
 
@@ -81,12 +129,12 @@ struct CounterView: View {
         NavigationStack {
             VStack(spacing: 16) {
                 Spacer()
+                CoupleHeader()
                 if let start = store.startDate {
                     let total = Together.parts(from: start).total
                     let m = Together.nextMilestone(from: start)
-                    Text("Мы вместе").font(.title3).foregroundStyle(.secondary)
                     Text("\(total)")
-                        .font(.system(size: 88, weight: .bold, design: .rounded))
+                        .font(.system(size: 76, weight: .bold, design: .rounded))
                         .foregroundStyle(.pink)
                     Text(Together.word(total, "день", "дня", "дней")).font(.title2)
                     Text(Together.longText(from: start)).font(.headline)
@@ -545,6 +593,7 @@ struct PairProfile: View {
                     Button(firstRun ? "Создать профиль" : "Сохранить") {
                         savedAvatar = avatar
                         savedName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+                        Task { await PairSpace.syncProfiles() }
                         if !firstRun { dismiss() }
                     }
                     .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading)
@@ -570,6 +619,37 @@ struct PairProfile: View {
             }
             .alert("Не удалось открыть фото", isPresented: $photoError) { Button("OK") {} }
         }
+    }
+}
+
+/// Шапка вкладки «Мы»: твоя аватарка, сердце и аватарка партнёра.
+struct CoupleHeader: View {
+    @EnvironmentObject var store: Store
+    @AppStorage("pairSpace.profile.name", store: Store.defaults) private var myName = ""
+    @AppStorage("pairSpace.profile.avatar", store: Store.defaults) private var myAvatar = Data()
+
+    var body: some View {
+        let _ = store.cloudVersion
+        let partnerName = Store.defaults.string(forKey: "partner.name") ?? ""
+        let partnerAvatar = Store.defaults.data(forKey: "partner.avatar") ?? Data()
+        HStack(spacing: 10) {
+            person(myName.isEmpty ? "Я" : myName, myAvatar)
+            Image(systemName: "heart.fill")
+                .font(.title2)
+                .foregroundStyle(Color.pink.gradient)
+                .symbolEffect(.pulse)
+            person(partnerName.isEmpty ? (store.pair == nil ? "Пока никого" : "Ждём 💌") : partnerName, partnerAvatar)
+        }
+    }
+
+    private func person(_ name: String, _ avatar: Data) -> some View {
+        VStack(spacing: 4) {
+            PairAvatar(name: name, data: avatar, size: 58)
+                .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                .shadow(color: .pink.opacity(0.3), radius: 6, y: 3)
+            Text(verbatim: name).font(.caption.weight(.semibold)).lineLimit(1)
+        }
+        .frame(width: 96)
     }
 }
 

@@ -51,6 +51,12 @@ final class Store: ObservableObject {
         didSet {
             guard isCurrentScope else { return }
             Store.defaults.set(pair, forKey: "pair")
+            if pair != oldValue {
+                // Другой партнёр — забываем профиль и касания прежнего.
+                for key in ["partner.name", "partner.avatar", "partner.avatarMs", "partnerThought", "partnerThoughtKind", "thought.seen"] {
+                    Store.defaults.removeObject(forKey: key)
+                }
+            }
             // Новая пара: всё своё отправить туда заново, иначе синхронизация сочтёт эти дни удалёнными.
             if pair != oldValue {
                 try? commit(memories.mapValues { var m = $0; m.synced = false; m.ver = nil; return m })

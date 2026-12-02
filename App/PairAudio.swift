@@ -72,7 +72,15 @@ final class PairAudio: NSObject, ObservableObject, AVAudioRecorderDelegate, AVAu
 
     func cancel() {
         generation = UUID()
-        stopRecording()
+        // Отмена: запись выбрасываем, а не превращаем в черновик (stopRecording сохранил бы её).
+        if let recorder {
+            recorder.delegate = nil
+            recorder.stop()
+            self.recorder = nil
+            recording = false
+            try? FileManager.default.removeItem(at: recorder.url)
+            releaseSession()
+        }
         stopPlayback()
     }
 

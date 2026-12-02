@@ -34,7 +34,8 @@ struct TogetherAccountProfile: Codable, Equatable {
         prefs.set(role, forKey: "role")
         prefs.set(start, forKey: "start")
         prefs.set(device, forKey: "pairSpace.device")
-        for key in ["importantDates", "partnerThought", "partnerThoughtKind"] { prefs.removeObject(forKey: key) }
+        for key in ["importantDates", "partnerThought", "partnerThoughtKind", "thought.seen",
+                    "partner.name", "partner.avatar", "partner.avatarMs"] { prefs.removeObject(forKey: key) }
         for kind in ["mood", "moodAt", "note", "noteAt"] {
             for role in ["boy", "girl"] { prefs.removeObject(forKey: kind + "-" + role) }
         }

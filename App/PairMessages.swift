@@ -33,7 +33,6 @@ struct PairMessages: View {
     @State private var showPaired = false
     @State private var revealed: Set<UUID> = []
     @State private var attachment: MessagePhoto?
-    @State private var lastBuzz: UUID?
     @State private var error: String?
     @State private var busy = false
 
@@ -53,10 +52,7 @@ struct PairMessages: View {
                 }
                 Section("Ответить касанием") {
                     HStack {
-                        sendButton("Сердце", "💗", "heart")
-                        sendButton("Поцелуй", "😘", "kiss")
-                        sendButton("Объятие", "🫂", "hug")
-                        sendButton("Вибрация", "✨", "buzz")
+                        ForEach(Thoughts.kinds, id: \.id) { sendButton($0) }
                     }
                     .disabled(busy)
                 }
@@ -104,7 +100,6 @@ struct PairMessages: View {
         .task(id: store.pair) {
             entries = []
             revealed = []
-            lastBuzz = nil
             await refresh(report: true)
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(5)) } catch { break }
@@ -117,24 +112,27 @@ struct PairMessages: View {
         } message: { Text(error ?? "") }
     }
 
-    private func sendButton(_ title: String, _ symbol: String, _ kind: String) -> some View {
+    /// Касание уходит туда же, куда кнопки на вкладке «Мы»: партнёр увидит его на виджете.
+    private func sendButton(_ kind: Thoughts.Kind) -> some View {
         Button {
-            guard !busy, let pair = store.pair else { return }
+            guard !busy else { return }
             busy = true
             Task {
                 defer { busy = false }
-                do { try await PairSpace.send("signal_" + kind, title: title, body: symbol, pair: pair); await refresh() }
-                catch { self.error = error.localizedDescription }
+                do {
+                    try await Thoughts.send(kind)
+                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                } catch { self.error = error.localizedDescription }
             }
         } label: {
             VStack(spacing: 4) {
-                Text(symbol).font(.title2)
-                Text(title).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                Text(kind.emoji).font(.title2)
+                Text(kind.button).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
             }
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
-        .accessibilityLabel(title)
+        .accessibilityLabel(kind.button)
     }
 
     private func open(_ item: PairSpace.Item) {
@@ -153,13 +151,8 @@ struct PairMessages: View {
         do {
             let result = try await PairSpace.list("signal", pair: pair)
             guard !Task.isCancelled, store.pair == pair else { return }
-            if let buzz = result.first(where: { $0.kind == "signal_buzz" && !$0.mine }), buzz.id != lastBuzz {
-                if Date.now.timeIntervalSince(buzz.date) < 15 && phase == .active {
-                    UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
-                }
-                lastBuzz = buzz.id
-            }
-            entries = result.filter { $0.kind != "signal_voice" }
+            // Касания живут в thoughts; здесь только записки, фото, рисунки и секреты.
+            entries = result.filter { PairComposeKind(rawValue: String($0.kind.dropFirst("signal_".count))) != nil }
         } catch { if report && !Task.isCancelled { self.error = error.localizedDescription } }
     }
 }
