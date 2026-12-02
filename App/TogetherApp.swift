@@ -4,6 +4,7 @@ import PhotosUI
 @main
 struct TogetherApp: App {
     @StateObject private var store = Store()
+    @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -15,6 +16,13 @@ struct TogetherApp: App {
             }
             .environmentObject(store)
             .tint(.pink)
+            .fullScreenCover(isPresented: Binding(
+                get: { profileName.isEmpty }, set: { _ in }
+            )) {
+                PairProfile(firstRun: true)
+                    .interactiveDismissDisabled()
+                    .tint(.pink)
+            }
             // Каждый раз, когда приложение открывают, подтягиваем изменения второго телефона.
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active { Task { await store.sync() } }
@@ -28,6 +36,7 @@ struct TogetherApp: App {
 struct CounterView: View {
     @EnvironmentObject var store: Store
     @State private var showPair = false
+    @State private var showProfile = false
     @State private var sent: String?
     @State private var sending = false
     @State private var error: String?
@@ -71,12 +80,14 @@ struct CounterView: View {
             .padding()
             .navigationTitle("Мы")
             .toolbar {
+                Button { showProfile = true } label: { Label("Мой профиль", systemImage: "person.crop.circle") }
                 Button { showPair = true } label: {
                     Image(systemName: store.pair == nil ? "person.2.slash" : "person.2.fill")
                 }
                 .accessibilityLabel("Пара")
             }
             .sheet(isPresented: $showPair) { PairView() }
+            .sheet(isPresented: $showProfile) { PairProfile(firstRun: false) }
             .sheet(isPresented: $pickMood) { MoodPicker() }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
@@ -454,5 +465,86 @@ struct DayView: View {
             defer { busy = false }
             do { if try await action() { dismiss() } } catch { self.error = error.localizedDescription }
         }
+    }
+}
+
+struct PairProfile: View {
+    let firstRun: Bool
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("pairSpace.profile.name", store: Store.defaults) private var savedName = ""
+    @AppStorage("pairSpace.profile.avatar", store: Store.defaults) private var savedAvatar = Data()
+    @State private var name = ""
+    @State private var avatar = Data()
+    @State private var selection: PhotosPickerItem?
+    @State private var loading = false
+    @State private var photoError = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    VStack(spacing: 12) {
+                        PairAvatar(name: name, data: avatar, size: 96)
+                        PhotosPicker(selection: $selection, matching: .images) {
+                            Label("Выбрать аватарку", systemImage: "photo")
+                        }
+                        if loading { ProgressView() }
+                        if !avatar.isEmpty { Button("Использовать аватар с инициалом") { avatar = Data() } }
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 16)
+                }
+                Section("Твоё имя") {
+                    TextField("Как к тебе обращаться?", text: $name)
+                        .textContentType(.givenName)
+                        .submitLabel(.done)
+                }
+                Section {
+                    Button(firstRun ? "Создать профиль" : "Сохранить") {
+                        savedAvatar = avatar
+                        savedName = String(name.trimmingCharacters(in: .whitespacesAndNewlines).prefix(40))
+                        if !firstRun { dismiss() }
+                    }
+                    .disabled(name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || loading)
+                }
+            }
+            .navigationTitle(firstRun ? "Давай знакомиться 💗" : "Мой профиль")
+            .onAppear { name = savedName; avatar = savedAvatar }
+            .task(id: selection) {
+                guard let selection else { loading = false; return }
+                loading = true
+                defer { if !Task.isCancelled { loading = false } }
+                do {
+                    let data = try await selection.loadTransferable(type: Data.self)
+                    guard !Task.isCancelled else { return }
+                    guard let data, let image = UIImage(data: data), let jpeg = image.resized(320).jpegData(compressionQuality: 0.82)
+                    else { photoError = true; return }
+                    avatar = jpeg
+                } catch { if !Task.isCancelled { photoError = true } }
+            }
+            .alert("Не удалось открыть фото", isPresented: $photoError) { Button("OK") {} }
+        }
+    }
+}
+
+struct PairAvatar: View {
+    let name: String
+    let data: Data
+    let size: CGFloat
+
+    var body: some View {
+        ZStack {
+            Circle().fill(.pink.gradient)
+            if let image = UIImage(data: data) {
+                Image(uiImage: image).resizable().scaledToFill()
+            } else {
+                Text(name.trimmingCharacters(in: .whitespacesAndNewlines).first.map { String($0).uppercased() } ?? "♡")
+                    .font(.system(size: size / 2.4, weight: .bold, design: .rounded))
+                    .foregroundStyle(.white)
+            }
+        }
+        .frame(width: size, height: size)
+        .clipShape(Circle())
+        .accessibilityHidden(true)
     }
 }
