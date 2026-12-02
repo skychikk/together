@@ -39,6 +39,7 @@ struct CounterView: View {
     @EnvironmentObject var store: Store
     @State private var showPair = false
     @State private var showProfile = false
+    @State private var showIcons = false
     @State private var sent: String?
     @State private var sending = false
     @State private var error: String?
@@ -82,6 +83,7 @@ struct CounterView: View {
             .padding()
             .navigationTitle("Мы")
             .toolbar {
+                Button { showIcons = true } label: { Label("Иконка приложения", systemImage: "paintpalette") }
                 Button { showProfile = true } label: { Label("Мой профиль", systemImage: "person.crop.circle") }
                 Button { showPair = true } label: {
                     Image(systemName: store.pair == nil ? "person.2.slash" : "person.2.fill")
@@ -90,6 +92,7 @@ struct CounterView: View {
             }
             .sheet(isPresented: $showPair) { PairView() }
             .sheet(isPresented: $showProfile) { PairProfile(firstRun: false) }
+            .sheet(isPresented: $showIcons) { PairIcons() }
             .sheet(isPresented: $pickMood) { MoodPicker() }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
