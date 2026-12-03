@@ -171,8 +171,15 @@ enum Games {
     static var mine: [String: String] { pair.flatMap { d.dictionary(forKey: "play.\($0).mine") as? [String: String] } ?? [:] }
     static var partner: [String: String] { pair.flatMap { d.dictionary(forKey: "play.\($0).partner") as? [String: String] } ?? [:] }
 
-    /// Оба подтвердили, что им есть 18.
-    static var adultUnlocked: Bool { mine["adult"] == "yes" && partner["adult"] == "yes" }
+    /// Оба подтвердили, что им есть 18. Раз открыв, запоминаем навсегда (для этой пары),
+    /// чтобы 18+ не пропадало, если старая запись ушла за предел списка на сервере.
+    static var adultUnlocked: Bool {
+        guard let pair else { return false }
+        if d.bool(forKey: "play.\(pair).adultUnlocked") { return true }
+        let both = mine["adult"] == "yes" && partner["adult"] == "yes"
+        if both { d.set(true, forKey: "play.\(pair).adultUnlocked") }
+        return both
+    }
 
     static func answer(_ kind: String, key: String, value: String) async throws {
         guard let pair else {
@@ -188,11 +195,18 @@ enum Games {
     static func refresh() async {
         guard let pair, UUID(uuidString: pair) != nil,
               let rows = try? await PairSpace.list("play", pair: pair), d.string(forKey: "pair") == pair else { return }
-        var own = mine, other: [String: String] = [:]
-        for row in rows where !row.detail.isEmpty {
+        // Сервер отдаёт только 120 последних записей, поэтому старые ответы не стираем, а дополняем.
+        var own = mine, other = partner
+        for row in rows.reversed() where !row.detail.isEmpty {
             if row.mine { own[row.detail] = row.title } else { other[row.detail] = row.title }
         }
         d.set(own, forKey: "play.\(pair).mine")
         d.set(other, forKey: "play.\(pair).partner")
+        _ = adultUnlocked
+        // Моё «Мне есть 18» не видно среди последних записей — отправляем заново, чтобы партнёр его получил.
+        if own["adult"] == "yes", !rows.contains(where: { $0.mine && $0.detail == "adult" }) {
+            try? await PairSpace.send("play_adult", title: "yes", detail: "adult",
+                                      id: PairSpace.slot("play.adult", in: pair), pair: pair)
+        }
     }
 }

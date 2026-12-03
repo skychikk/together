@@ -178,8 +178,9 @@ enum Dates {
     static func refresh() async -> [PairSpace.Item]? {
         guard let pair, UUID(uuidString: pair) != nil,
               let rows = try? await PairSpace.list("date", pair: pair), d.string(forKey: "pair") == pair else { return nil }
-        var own = mine, other: [String: String] = [:]
-        for row in rows where row.kind == "date_like" && !row.detail.isEmpty {
+        // Список на сервере ограничен 120 записями — старые лайки партнёра не стираем, а дополняем.
+        var own = mine, other = partner
+        for row in rows.reversed() where row.kind == "date_like" && !row.detail.isEmpty {
             if row.mine { own[row.detail] = row.title } else { other[row.detail] = row.title }
         }
         d.set(own, forKey: "date.\(pair).likes.mine")
