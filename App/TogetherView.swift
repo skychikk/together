@@ -315,21 +315,25 @@ struct AddDateView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section("Что это за день?") {
-                    TextField("Например: первое свидание", text: $title)
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack {
-                            ForEach(ImportantDates.presets, id: \.self) { p in
-                                Button(p) { title = p }.buttonStyle(.bordered).tint(.love)
+            ScrollView {
+                VStack(spacing: 14) {
+                    CardSection("Что это за день?") {
+                        TextField("Например: первое свидание", text: $title).cuteInput()
+                        ScrollView(.horizontal, showsIndicators: false) {
+                            HStack {
+                                ForEach(ImportantDates.presets, id: \.self) { p in
+                                    Button(p) { title = p }.font(.subheadline.weight(.semibold))
+                                }
                             }
+                            .padding(.vertical, 8).padding(.horizontal, 4)
                         }
                     }
+                    CardSection("Когда это было?") {
+                        DatePicker("Дата", selection: $day, displayedComponents: .date)
+                            .datePickerStyle(.graphical)
+                    }
                 }
-                Section("Когда это было?") {
-                    DatePicker("Дата", selection: $day, displayedComponents: .date)
-                        .datePickerStyle(.graphical)
-                }
+                .padding()
             }
             .themed()
             .navigationTitle("Важная дата")

@@ -114,7 +114,7 @@ struct StepBar: View {
 extension View {
     /// Поле ввода внутри карточки: скруглённое, с рамкой в цвет темы (вместо системной рамки).
     func cuteInput() -> some View {
-        padding(.horizontal, 12)
+        padding(.horizontal, 12).padding(.vertical, 10)
             .frame(minHeight: 44)
             .background(Color.pageTop.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.love.opacity(0.25), lineWidth: 1.5))

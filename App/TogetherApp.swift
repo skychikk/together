@@ -35,9 +35,10 @@ private struct TogetherHome: View {
         TabView(selection: $activeTab) {
             CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }.tag(0)
             TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }.tag(1)
-            CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }.tag(2)
+            GamesView().tabItem { Label("Игры", systemImage: "gamecontroller.fill") }.tag(2)
+            CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }.tag(3)
             NavigationStack { PairMessages(fromWidget: $widgetMessage) }
-                .tabItem { Label("Послания", systemImage: "envelope.fill") }.tag(3)
+                .tabItem { Label("Послания", systemImage: "envelope.fill") }.tag(4)
         }
         .id(themeID)  // новая тема — перерисовать все вкладки
         .fontDesign(.rounded)
@@ -46,10 +47,10 @@ private struct TogetherHome: View {
         .onAppear { PairSpace.prepareDevice() }
         .onOpenURL { url in
             guard url.scheme == "together-couple", let action = url.host else { return }
-            if action == "messages" { activeTab = 3 }
+            if action == "messages" { activeTab = 4 }
             if action == "voice" || action == "paired" || PairComposeKind(rawValue: action) != nil {
                 widgetMessage = action
-                activeTab = 3
+                activeTab = 4
             }
         }
         .environmentObject(store)
@@ -372,8 +373,9 @@ struct MoodPicker: View {
                                 Text(mood.text(for: Store.role)).font(.subheadline)
                             }
                             .frame(maxWidth: .infinity, minHeight: 80)
-                            .background(Color.love.opacity(Moods.today(Store.role) == mood ? 0.3 : 0.1),
-                                        in: RoundedRectangle(cornerRadius: 14))
+                            .background(Color.love.opacity(Moods.today(Store.role) == mood ? 0.3 : 0.08),
+                                        in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                            .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                         }
                         .buttonStyle(.plain)
                     }
@@ -575,8 +577,8 @@ struct CalendarView: View {
                     }
                 }
             }
+            .contentMargins(.horizontal, 16, for: .scrollContent)
             .themed()
-            .padding(.horizontal)
             .refreshable { await store.sync() }   // потянуть вниз — обновить
             .safeAreaInset(edge: .bottom) {
                 if let error = store.syncError {
@@ -604,7 +606,7 @@ struct DayCell: View {
             } else if memory != nil {
                 Color.love.opacity(0.25)
             } else {
-                Color.secondary.opacity(0.08)
+                Color.cardFill
             }
             Text("\(Calendar.current.component(.day, from: date))")
                 .font(.callout.bold())
@@ -641,35 +643,43 @@ struct DayView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                Section {
-                    if let image {
-                        Image(uiImage: image).resizable().scaledToFit()
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
-                    PhotosPicker(image == nil ? "Добавить фото" : "Заменить фото", selection: $pick, matching: .images)
-                }
-                Section("Подпись") {
-                    TextField("Что было в этот день?", text: $caption, axis: .vertical)
-                }
-                ForEach(["boy", "girl"], id: \.self) { who in
-                    Section(who == "boy" ? "💙 Заметка парня" : "💗 Заметка девушки") {
-                        if who == role {
-                            TextField("Твоя заметка об этом дне", text: $note, axis: .vertical)
-                        } else {
-                            let text = (who == "boy" ? memory?.noteBoy : memory?.noteGirl) ?? ""
-                            Text(text.isEmpty ? "Пока пусто" : text)
-                                .foregroundStyle(text.isEmpty ? Color.secondary : Color.primary)
+            ScrollView {
+                VStack(spacing: 14) {
+                    CardSection("Фото дня") {
+                        if let image {
+                            Image(uiImage: image).resizable().scaledToFit()
+                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+                        }
+                        PhotosPicker(selection: $pick, matching: .images) {
+                            Label(image == nil ? "Добавить фото" : "Заменить фото", systemImage: "photo").wideButton()
                         }
                     }
+                    CardSection("Подпись") {
+                        TextField("Что было в этот день?", text: $caption, axis: .vertical).cuteInput()
+                    }
+                    ForEach(["boy", "girl"], id: \.self) { who in
+                        CardSection(who == "boy" ? "💙 Заметка парня" : "💗 Заметка девушки") {
+                            if who == role {
+                                TextField("Твоя заметка об этом дне", text: $note, axis: .vertical).cuteInput()
+                            } else {
+                                let text = (who == "boy" ? memory?.noteBoy : memory?.noteGirl) ?? ""
+                                Text(text.isEmpty ? "Пока пусто" : text)
+                                    .foregroundStyle(text.isEmpty ? Color.secondary : Color.primary)
+                            }
+                        }
+                    }
+                    if role.isEmpty {
+                        Text("Чтобы писать свою заметку, выбери в окне «Пара», кто ты: парень или девушка.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                    }
+                    if store.memories[Store.key(date)] != nil {
+                        Button { confirmDelete = true } label: {
+                            Label("Удалить этот день", systemImage: "trash").wideButton().foregroundStyle(.red)
+                        }
+                        .buttonStyle(CuteButtonStyle())
+                    }
                 }
-                if role.isEmpty {
-                    Text("Чтобы писать свою заметку, выбери в окне «Пара», кто ты: парень или девушка.")
-                        .font(.footnote).foregroundStyle(.secondary)
-                }
-                if store.memories[Store.key(date)] != nil {
-                    Button("Удалить этот день", role: .destructive) { confirmDelete = true }
-                }
+                .padding()
             }
             .themed()
             .navigationTitle(date.formatted(date: .long, time: .omitted))

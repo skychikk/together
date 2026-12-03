@@ -67,7 +67,7 @@ struct PairWallpaperWidget: Widget {
                     Image(uiImage: image).resizable().scaledToFill()
                         .overlay(LinearGradient(colors: [.clear, .black.opacity(0.7)], startPoint: .center, endPoint: .bottom))
                 } else {
-                    LinearGradient(colors: [Theme.current.accent, Theme.current.second], startPoint: .topLeading, endPoint: .bottomTrailing)
+                    ThemeGradientBackground()
                 }
             }
         }

@@ -217,20 +217,28 @@ private struct PairMessageComposer: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if kind == .photo {
-                    PhotosPicker(selection: $photo, matching: .images) { Label("Выбрать фото", systemImage: "photo") }
+            ScrollView {
+                VStack(spacing: 14) {
+                    if kind == .photo {
+                        PhotosPicker(selection: $photo, matching: .images) { Label("Выбрать фото", systemImage: "photo").wideButton() }
+                            .buttonStyle(CuteButtonStyle())
+                    }
+                    if kind == .drawing {
+                        Button { drawing = true } label: { Label("Нарисовать", systemImage: "pencil").wideButton() }
+                            .buttonStyle(CuteButtonStyle())
+                    }
+                    if let data, let image = UIImage(data: data) {
+                        Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
+                            .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    }
+                    TextField(kind == .letter || kind == .secret ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
+                        .lineLimit(3...8)
+                        .cuteInput()
+                    if loading || busy { ProgressView() }
+                    if let error { Text(error).foregroundStyle(.red) }
                 }
-                if kind == .drawing {
-                    Button { drawing = true } label: { Label("Нарисовать", systemImage: "pencil") }
-                }
-                if let data, let image = UIImage(data: data) {
-                    Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 180)
-                }
-                TextField(kind == .letter || kind == .secret ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
-                    .lineLimit(3...8)
-                if loading || busy { ProgressView() }
-                if let error { Text(error).foregroundStyle(.red) }
+                .card()
+                .padding()
             }
             .themed()
             .navigationTitle(kind.title)

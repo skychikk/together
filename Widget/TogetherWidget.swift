@@ -138,7 +138,7 @@ struct TogetherWidgetView: View {
                 Image(uiImage: img).resizable().scaledToFill()
                     .overlay(LinearGradient(colors: [.clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
             } else {
-                LinearGradient(colors: [Theme.current.accent, Theme.current.second], startPoint: .topLeading, endPoint: .bottomTrailing)
+                ThemeGradientBackground()
             }
         }
     }
@@ -173,7 +173,7 @@ struct MeetingWidget: Widget {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             .foregroundStyle(.white)
             .containerBackground(for: .widget) {
-                LinearGradient(colors: [Theme.current.accent, Theme.current.second], startPoint: .topLeading, endPoint: .bottomTrailing)
+                ThemeGradientBackground()
             }
         }
         .configurationDisplayName("До встречи")

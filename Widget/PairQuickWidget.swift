@@ -73,7 +73,7 @@ struct PairQuickWidget: Widget {
             }
             .foregroundStyle(.white)
             .containerBackground(for: .widget) {
-                LinearGradient(colors: [Theme.current.accent, Theme.current.second], startPoint: .topLeading, endPoint: .bottomTrailing)
+                ThemeGradientBackground()
             }
         }
         .configurationDisplayName("Послания для двоих")

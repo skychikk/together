@@ -58,6 +58,15 @@ extension ShapeStyle where Self == Color {
     static var love: Color { Theme.current.accent }
 }
 
+/// Фон виджетов: градиент темы, в тёмной теме iPhone чуть темнее (как в тёмном макете).
+struct ThemeGradientBackground: View {
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        Theme.current.gradient.overlay(Color.black.opacity(scheme == .dark ? 0.28 : 0))
+    }
+}
+
 extension View {
     /// Мягкий фон темы вместо серого фона списков.
     func themed() -> some View {
