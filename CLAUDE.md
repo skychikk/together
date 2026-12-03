@@ -43,7 +43,7 @@ SwiftUI-приложение (iOS 17) + WidgetKit для пары (Влад и �
 6. Воспоминания и планы (вкладка «Память») — v14.
 
 ## Текущее состояние (2026-12-03)
-v19 (ветка `codex/together-v19`) — новые игры, ждёт проверки. SQL не нужен.
+v19 (ветка `codex/together-v19`, https://github.com/skychikk/together/actions/runs/47201285563) — собрана, новые игры, ждёт проверки. SQL не нужен.
 - 18+ (`App/AdultPlay.swift`): «Кубики страсти» (`play_dice`, title = «действие · место»), «Карта желаний» (ответы `zone.<n>`: love/try/ok/no), «Задание на вечер» (`task.<yyyy-MM-dd>` = done, задание по номеру дня).
 - `App/TurnGames.swift`: крестики-нолики (`play_xo` + `play_xomove`), викторина (`play_quiz` body = «верный
 варианты», `play_quizans`), морской бой 8×8, флот 4,3,2,2,1 (`play_sea`, `play_seaboard` — поле открыто в записи, `play_seashot`). id игры — в body хода, detail пустой. Состояние считается повтором ходов; ход не в свою очередь пропускается.
