@@ -25,6 +25,7 @@ struct TogetherView: View {
                         hint("Выбери в окне «Пара» (вкладка «Мы»), кто ты: парень или девушка.")
                     }
                     supportButton
+                    datesLink
                     statusCard
                     complimentCard
                     noteCard
@@ -65,6 +66,24 @@ struct TogetherView: View {
                 Button("OK") {}
             } message: { Text(error ?? "") }
         }
+    }
+
+    private var datesLink: some View {
+        NavigationLink { DatesView() } label: {
+            HStack(spacing: 12) {
+                Text("💞").font(.largeTitle)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Свидания").font(.title3.bold())
+                    Text(Dates.matches.isEmpty ? "Рулетка идей и «Хочу с тобой»" : "Совпало идей: \(Dates.matches.count)")
+                        .font(.subheadline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.headline).foregroundStyle(Color.love)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(6)
+        }
+        .buttonStyle(CuteButtonStyle())
     }
 
     private func hint(_ text: String) -> some View {
