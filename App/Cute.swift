@@ -11,7 +11,7 @@ struct CuteButtonStyle: ButtonStyle {
             .foregroundStyle(filled ? Color.white : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(filled ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(.background))
+                    .fill(filled ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.cardFill))
                     .shadow(color: Color.love.opacity(pressed ? 0.12 : 0.25), radius: pressed ? 3 : 9, y: pressed ? 1 : 4)
             }
             .scaleEffect(pressed ? 0.92 : 1)
@@ -23,7 +23,7 @@ extension View {
     /// Белая карточка с мягкой тенью.
     func card() -> some View {
         padding()
-            .background(.background, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
             .shadow(color: Color.love.opacity(0.15), radius: 10, y: 4)
     }
 }
@@ -89,7 +89,7 @@ struct CuteField<Field: View>: View {
                 .font(.body.weight(.semibold))
                 .padding(.horizontal, 16)
                 .frame(minHeight: 52)
-                .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).stroke(Color.love.opacity(0.2), lineWidth: 2))
         }
     }
@@ -112,6 +112,14 @@ struct StepBar: View {
 }
 
 extension View {
+    /// Поле ввода внутри карточки: скруглённое, с рамкой в цвет темы (вместо системной рамки).
+    func cuteInput() -> some View {
+        padding(.horizontal, 12)
+            .frame(minHeight: 44)
+            .background(Color.pageTop.opacity(0.6), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).stroke(Color.love.opacity(0.25), lineWidth: 1.5))
+    }
+
     /// Содержимое широкой кнопки во всю ширину.
     func wideButton() -> some View {
         font(.headline).frame(maxWidth: .infinity, minHeight: 34)
@@ -149,7 +157,7 @@ struct PairInvite: View {
                 Circle().fill(Theme.current.gradient).frame(width: 54, height: 54)
                     .overlay(Image(systemName: "person.fill").font(.title2).foregroundStyle(.white))
                 Image(systemName: "heart.fill").font(.title2).foregroundStyle(Color.love).symbolEffect(.pulse)
-                Circle().fill(.white).frame(width: 54, height: 54)
+                Circle().fill(Color.cardFill).frame(width: 54, height: 54)
                     .overlay(Circle().strokeBorder(Color.love.opacity(0.45), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))
                     .overlay(Text("?").font(.title2.weight(.heavy)).foregroundStyle(Color.love.opacity(0.55)))
             }

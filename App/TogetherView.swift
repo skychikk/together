@@ -155,7 +155,7 @@ struct TogetherView: View {
             }
             HStack {
                 TextField("Свой комплимент…", text: $compliment)
-                    .textFieldStyle(.roundedBorder)
+                    .cuteInput()
                 Button {
                     send(compliment: compliment)
                     compliment = ""
@@ -186,7 +186,7 @@ struct TogetherView: View {
             }
             HStack {
                 TextField("Твоя записка", text: $note)
-                    .textFieldStyle(.roundedBorder)
+                    .cuteInput()
                     .onChange(of: note) { _, new in
                         if new.count > DayNotes.limit { note = String(new.prefix(DayNotes.limit)) }
                     }
@@ -237,7 +237,7 @@ struct TogetherView: View {
                     .font(.subheadline).foregroundStyle(.secondary)
             }
             TextField(mine == nil ? "Твой ответ" : "Изменить ответ", text: $answer, axis: .vertical)
-                .textFieldStyle(.roundedBorder)
+                .cuteInput()
             Button(mine == nil ? "Ответить" : "Сохранить ответ") {
                 let text = answer
                 run {

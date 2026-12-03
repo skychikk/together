@@ -41,7 +41,7 @@ private struct TogetherHome: View {
         }
         .id(themeID)  // новая тема — перерисовать все вкладки
         .fontDesign(.rounded)
-        .preferredColorScheme(Theme.current.dark ? .dark : .light)
+        .preferredColorScheme(Theme.current.dark ? .dark : nil)  // иначе как на iPhone: светлая или тёмная по макету
         .sheet(isPresented: $store.showAppearance) { PairIcons().tint(.love).fontDesign(.rounded) }
         .onAppear { PairSpace.prepareDevice() }
         .onOpenURL { url in
@@ -296,7 +296,7 @@ struct CounterView: View {
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
         .frame(maxWidth: .infinity)
-        .background(.background, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: Color.love.opacity(0.18), radius: 8, y: 4)
     }
 
@@ -419,7 +419,7 @@ struct PairView: View {
                         } else {
                             Text("?").font(.title.bold()).foregroundStyle(Color.love.opacity(0.5))
                                 .frame(width: 78, height: 78)
-                                .background(.background, in: Circle())
+                                .background(Color.cardFill, in: Circle())
                                 .overlay(Circle().strokeBorder(Color.love.opacity(0.4), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))
                         }
                     }
@@ -827,13 +827,13 @@ struct CoupleHeader: View {
     private func person(_ name: String, _ avatar: Data, _ line: String) -> some View {
         VStack(spacing: 3) {
             if store.pair == nil && name == "Пока никого" {
-                Circle().fill(.white)
+                Circle().fill(Color.cardFill)
                     .overlay(Circle().strokeBorder(Color.love.opacity(0.45), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))
                     .overlay(Text("?").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Color.love.opacity(0.55)))
                     .frame(width: 60, height: 60)
             } else {
             PairAvatar(name: name, data: avatar, size: 60)
-                .overlay(Circle().stroke(Color.white, lineWidth: 3))
+                .overlay(Circle().stroke(Color.cardFill, lineWidth: 3))
                 .shadow(color: .love.opacity(0.3), radius: 6, y: 3)
             }
             Text(verbatim: name).font(.subheadline.weight(.bold)).lineLimit(1)

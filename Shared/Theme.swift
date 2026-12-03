@@ -38,7 +38,18 @@ struct Theme: Identifiable, Equatable {
     }
 }
 
+private func dynamic(light: UIColor, dark hex: UInt32) -> Color {
+    let d = UIColor(red: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255, blue: CGFloat(hex & 255) / 255, alpha: 1)
+    return Color(uiColor: UIColor { $0.userInterfaceStyle == .dark ? d : light })
+}
+
 extension Color {
+    /// Карточки и поля: белые днём, сливовые в тёмной теме iPhone (макет «Тёмная тема iPhone»).
+    static let cardFill = dynamic(light: .white, dark: 0x2A1A2B)
+    /// Фон экрана сверху и снизу.
+    static let pageTop = dynamic(light: .systemBackground, dark: 0x1E1220)
+    static let pageBottom = dynamic(light: .systemBackground, dark: 0x140E22)
+
     /// Главный цвет выбранной темы (раньше везде был розовый).
     static var love: Color { Theme.current.accent }
 }
@@ -52,6 +63,6 @@ extension View {
     func themed() -> some View {
         scrollContentBackground(.hidden)
             .background(Theme.current.soft.ignoresSafeArea())
-            .background(Color(uiColor: .systemBackground).ignoresSafeArea())
+            .background(LinearGradient(colors: [.pageTop, .pageBottom], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
     }
 }
