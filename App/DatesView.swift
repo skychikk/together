@@ -8,7 +8,11 @@ struct DatesView: View {
     @State private var group: String?
     @State private var shown: Dates.Idea?
     @State private var spinning = false
-    @State private var done: [PairSpace.Item] = []
+    @State private var rows: [PairSpace.Item] = []
+    @State private var inviting = false
+    @State private var newIdea = ""
+    @State private var addingIdea = false
+    @State private var deleting: PairSpace.Item?
     @State private var finishing: Dates.Idea?
     @State private var version = 0
     @State private var busy = false
@@ -19,6 +23,7 @@ struct DatesView: View {
             VStack(spacing: 14) {
                 let _ = version
                 if store.pair == nil { PairInvite() }
+                inviteCard
                 rouletteCard
                 rateCard
                 matchesCard
@@ -31,13 +36,30 @@ struct DatesView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             while !Task.isCancelled {
-                if let rows = await Dates.refresh() { done = rows }
-                version += 1
+                await reload()
                 do { try await Task.sleep(for: .seconds(8)) } catch { break }
             }
         }
         .sheet(item: $finishing) { idea in
-            DateDoneSheet(idea: idea) { if let rows = await Dates.refresh() { done = rows } }
+            DateDoneSheet(idea: idea) { await reload() }
+        }
+        .sheet(isPresented: $inviting, onDismiss: { Task { await reload() } }) { InviteSheet() }
+        .alert("Своя идея свидания", isPresented: $addingIdea) {
+            TextField("Например: ужин на крыше", text: $newIdea)
+            Button("Отмена", role: .cancel) { newIdea = "" }
+            Button("Добавить") {
+                let text = newIdea.trimmingCharacters(in: .whitespacesAndNewlines)
+                newIdea = ""
+                guard !text.isEmpty else { return }
+                run { try await Dates.addIdea(text); await reload() }
+            }
+        } message: { Text("Она появится в рулетке и в «Хочу с тобой» у вас обоих.") }
+        .confirmationDialog("Удалить это свидание у вас обоих?",
+                            isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                            titleVisibility: .visible) {
+            Button("Удалить", role: .destructive) {
+                if let item = deleting { run { try await Memories.delete(item); await reload() } }
+            }
         }
         .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") {}
@@ -52,6 +74,7 @@ struct DatesView: View {
                 HStack(spacing: 8) {
                     chip("✨ Все", nil)
                     ForEach(Dates.groups.filter { !$0.adult || Games.adultUnlocked }) { chip($0.title, $0.id) }
+                    if !Dates.custom.isEmpty { chip("✏️ Свои", "own") }
                 }
             }
             Text(verbatim: shown?.title ?? "Нажми «Крутить», и я выберу вам свидание")
@@ -77,8 +100,74 @@ struct DatesView: View {
                 .buttonStyle(CuteButtonStyle())
                 .disabled(busy || store.pair == nil)
             }
+            Button { addingIdea = true } label: { Label("Своя идея", systemImage: "plus") .font(.subheadline.weight(.bold)) }
+                .buttonStyle(.borderless)
+                .disabled(store.pair == nil)
         }
         .card()
+    }
+
+    // MARK: Приглашение
+
+    private var done: [PairSpace.Item] { rows.filter { $0.kind == "date_done" } }
+
+    private func reload() async {
+        if let fresh = await Dates.refresh() { rows = fresh }
+        version += 1
+    }
+
+    @ViewBuilder private var inviteCard: some View {
+        let soon = Date.now.addingTimeInterval(-86_400)
+        let incoming = rows.first { $0.kind == "date_invite" && !$0.mine && (Dates.inviteDate($0) ?? .distantPast) > soon }
+        let outgoing = rows.first { $0.kind == "date_invite" && $0.mine && (Dates.inviteDate($0) ?? .distantPast) > soon }
+        VStack(alignment: .leading, spacing: 12) {
+            if let invite = incoming {
+                Text("💌 Тебя приглашают на свидание").font(.title3.bold())
+                inviteDetails(invite)
+                switch Dates.reply(to: invite, in: rows) ?? "" {
+                case "yes": Text("Ты ответил(а): «Да!» 💗 Дата уже в отсчёте до встречи").font(.subheadline.weight(.bold)).foregroundStyle(Color.love)
+                case "no": Text("Ты предложил(а) другое время — договоритесь в «Посланиях»").font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                default:
+                    HStack(spacing: 10) {
+                        Button { run { try await Dates.answer(invite, yes: false); await reload() } } label: {
+                            Text("Другое время").font(.subheadline.weight(.bold)).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(CuteButtonStyle())
+                        Button { run { try await Dates.answer(invite, yes: true); await reload() } } label: {
+                            Text("Да! 💗").font(.subheadline.weight(.bold)).frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(CuteButtonStyle(filled: true))
+                    }
+                    .disabled(busy)
+                }
+            }
+            if let invite = outgoing {
+                if incoming != nil { Divider() }
+                Text("Твоё приглашение").font(.headline)
+                inviteDetails(invite)
+                let reply = Dates.reply(to: invite, in: rows)
+                Text(reply == "yes" ? "Ответ: «Да!» 💗" : reply == "no" ? "Ответ: давай в другое время" : "Ждём ответа…")
+                    .font(.subheadline.weight(.bold)).foregroundStyle(reply == "yes" ? Color.love : .secondary)
+            }
+            Button { inviting = true } label: {
+                Label(outgoing == nil ? "Пригласить на свидание" : "Новое приглашение", systemImage: "envelope.open.fill").wideButton()
+            }
+            .buttonStyle(CuteButtonStyle(filled: incoming == nil && outgoing == nil))
+            .disabled(store.pair == nil)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+    }
+
+    private func inviteDetails(_ invite: PairSpace.Item) -> some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if let date = Dates.inviteDate(invite) {
+                Label { Text(date, format: .dateTime.weekday(.wide).day().month(.wide).hour().minute()) } icon: { Image(systemName: "calendar") }
+            }
+            if !invite.title.isEmpty { Label(invite.title, systemImage: "mappin.and.ellipse") }
+            if !invite.body.isEmpty { Label(invite.body, systemImage: "tshirt.fill") }
+        }
+        .font(.subheadline.weight(.semibold))
     }
 
     private func chip(_ title: String, _ id: String?) -> some View {
@@ -173,10 +262,15 @@ struct DatesView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Наши свидания").font(.title3.bold())
             if done.isEmpty {
-                Text("Нажми «Было ✅» после свидания — оно сохранится здесь у вас обоих.")
+                Text("Нажми «Было ✅» после свидания — оно сохранится здесь у вас обоих. Удалить своё — долгое нажатие.")
                     .font(.subheadline).foregroundStyle(.secondary)
             }
-            ForEach(done) { item in DoneRow(item: item) }
+            ForEach(done) { item in
+                DoneRow(item: item)
+                    .contextMenu {
+                        if item.mine { Button("Удалить", systemImage: "trash", role: .destructive) { deleting = item } }
+                    }
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .card()
@@ -285,6 +379,60 @@ private struct DateDoneSheet: View {
             do {
                 try await Dates.markDone(idea, photo: data)
                 await saved()
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                dismiss()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+/// Открытка-приглашение: когда, где, во что одеться.
+private struct InviteSheet: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var date = Calendar.current.date(byAdding: .day, value: 1, to: .now) ?? .now
+    @State private var place = ""
+    @State private var note = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    CardSection("Когда") {
+                        DatePicker("Дата и время", selection: $date, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                    }
+                    CardSection("Где") {
+                        TextField("Например: кафе у набережной", text: $place).cuteInput()
+                    }
+                    CardSection("Во что одеться или что взять") {
+                        TextField("Например: что-нибудь красное ❤️", text: $note, axis: .vertical).lineLimit(1...4).cuteInput()
+                    }
+                    if let error { Text(error).font(.footnote).foregroundStyle(.red) }
+                }
+                .padding()
+            }
+            .themed()
+            .navigationTitle("Приглашение 💌")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() }.disabled(busy) }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Отправить", action: send).disabled(busy || place.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .overlay { if busy { ProgressView() } }
+            .interactiveDismissDisabled(busy)
+        }
+    }
+
+    private func send() {
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await Dates.invite(at: date, place: place.trimmingCharacters(in: .whitespacesAndNewlines),
+                                       note: note.trimmingCharacters(in: .whitespacesAndNewlines))
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
             } catch { self.error = error.localizedDescription }

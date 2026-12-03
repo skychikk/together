@@ -87,9 +87,17 @@ enum Dates {
         ]),
     ]
 
-    static let all: [Idea] = groups.flatMap { g in
+    static let builtIn: [Idea] = groups.flatMap { g in
         g.ideas.enumerated().map { Idea(id: "idea.\(g.id).\($0.offset)", group: g.id, title: $0.element) }
     }
+
+    /// Свои идеи обоих (`date_idea`), группа «own».
+    static var custom: [Idea] {
+        guard let pair, let rows = d.array(forKey: "date.\(pair).custom") as? [[String]] else { return [] }
+        return rows.compactMap { $0.count == 2 ? Idea(id: $0[0], group: "own", title: $0[1]) : nil }
+    }
+
+    static var all: [Idea] { builtIn + custom }
 
     /// Идеи, которые можно показывать: 18+ — только когда оба подтвердили возраст в «Играх».
     static func available(_ group: String? = nil) -> [Idea] {
@@ -128,12 +136,45 @@ enum Dates {
         d.set(mine.filter { $0.value == "yes" }, forKey: "date.\(pair).likes.mine")
     }
 
+    static func addIdea(_ text: String) async throws {
+        guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
+        try await PairSpace.send("date_idea", title: String(text.prefix(200)), pair: pair)
+    }
+
+    // MARK: Приглашение
+
+    /// Моё приглашение одно на телефон (новое заменяет старое). detail — время свидания (секунды).
+    static func invite(at date: Date, place: String, note: String) async throws {
+        guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
+        try await PairSpace.send("date_invite", title: String(place.prefix(200)), body: String(note.prefix(600)),
+                                 detail: String(Int(date.timeIntervalSince1970)), id: PairSpace.slot("date.invite", in: pair), pair: pair)
+    }
+
+    static func inviteDate(_ invite: PairSpace.Item) -> Date? {
+        Double(invite.detail).map { Date(timeIntervalSince1970: $0) }
+    }
+
+    /// Ключ ответа: конкретная версия приглашения.
+    static func answerKey(_ invite: PairSpace.Item) -> String { "\(invite.id.uuidString):\(invite.created_ms)" }
+
+    static func answer(_ invite: PairSpace.Item, yes: Bool) async throws {
+        guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
+        try await PairSpace.send("date_answer", title: yes ? "yes" : "no", detail: answerKey(invite),
+                                 id: PairSpace.slot("date.answer", in: pair), pair: pair)
+        if yes, let date = inviteDate(invite) { try await Feelings.setMeeting(date) }
+    }
+
+    /// Ответ на приглашение: «yes», «no» или nil (ещё не ответили).
+    static func reply(to invite: PairSpace.Item, in rows: [PairSpace.Item]) -> String? {
+        rows.first { $0.kind == "date_answer" && $0.mine != invite.mine && $0.detail == answerKey(invite) }?.title
+    }
+
     static func markDone(_ idea: Idea, photo: Data?) async throws {
         guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
         try await PairSpace.send("date_done", title: String(idea.title.prefix(300)), detail: idea.id, data: photo, pair: pair)
     }
 
-    /// Обновляет лайки и возвращает прошедшие свидания (свежие сверху).
+    /// Обновляет лайки и свои идеи, возвращает все записи свиданий (свежие сверху).
     static func refresh() async -> [PairSpace.Item]? {
         guard let pair, UUID(uuidString: pair) != nil,
               let rows = try? await PairSpace.list("date", pair: pair), d.string(forKey: "pair") == pair else { return nil }
@@ -143,6 +184,8 @@ enum Dates {
         }
         d.set(own, forKey: "date.\(pair).likes.mine")
         d.set(other, forKey: "date.\(pair).likes.partner")
-        return rows.filter { $0.kind == "date_done" }.sorted { $0.created_ms > $1.created_ms }
+        let ideas = rows.filter { $0.kind == "date_idea" }.sorted { $0.created_ms < $1.created_ms }
+        d.set(ideas.map { ["own.\($0.id.uuidString)", $0.title] }, forKey: "date.\(pair).custom")
+        return rows.sorted { $0.created_ms > $1.created_ms }
     }
 }

@@ -3,7 +3,7 @@ import SwiftUI
 import UIKit
 
 enum PairComposeKind: String, CaseIterable, Identifiable {
-    case letter, photo, drawing, secret
+    case letter, photo, drawing, secret, openwhen
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -11,6 +11,7 @@ enum PairComposeKind: String, CaseIterable, Identifiable {
         case .secret: return "Секретное послание"
         case .photo: return "Фото"
         case .drawing: return "Рисунок"
+        case .openwhen: return "Открой, когда…"
         }
     }
 
@@ -20,6 +21,7 @@ enum PairComposeKind: String, CaseIterable, Identifiable {
         case .secret: return "envelope.badge.fill"
         case .photo: return "photo"
         case .drawing: return "scribble"
+        case .openwhen: return "envelope.open.fill"
         }
     }
 }
@@ -82,7 +84,16 @@ struct PairMessages: View {
                             Text(entry.title).font(.headline)
                             if entry.kind == "signal_secret" && !entry.mine && !revealed.contains(entry.id) {
                                 Button("🔒 Открыть секретное послание") { revealed.insert(entry.id) }.buttonStyle(.borderless)
+                            } else if entry.kind == "signal_openwhen" && !entry.mine && !OpenWhen.isOpened(entry) {
+                                Button { OpenWhen.open(entry); revealed.insert(entry.id) } label: {
+                                    Label("Запечатано. Открыть сейчас?", systemImage: "envelope.fill").font(.subheadline.weight(.bold))
+                                }
+                                .buttonStyle(CuteButtonStyle())
                             } else if !entry.body.isEmpty { Text(entry.body) }
+                            if entry.kind == "signal_openwhen" && entry.mine && entry.arrival > .now {
+                                Text("Откроется \(entry.arrival.formatted(.dateTime.day().month(.wide).hour().minute()))")
+                                    .font(.caption.weight(.semibold)).foregroundStyle(Color.love)
+                            }
                             if entry.attachment {
                                 Button { open(entry) } label: { Label("Открыть", systemImage: "photo") }
                                     .buttonStyle(.borderless)
@@ -214,6 +225,8 @@ private struct PairMessageComposer: View {
     @State private var busy = false
     @State private var error: String?
     @State private var messageID = UUID()
+    @State private var when = OpenWhen.sad
+    @State private var openDate = Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now
 
     var body: some View {
         NavigationStack {
@@ -231,7 +244,22 @@ private struct PairMessageComposer: View {
                         Image(uiImage: image).resizable().scaledToFit().frame(maxHeight: 220)
                             .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
                     }
-                    TextField(kind == .letter || kind == .secret ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
+                    if kind == .openwhen {
+                        Picker("Когда открыть", selection: $when) {
+                            ForEach(OpenWhen.all, id: \.self) { Text(OpenWhen.title($0)).tag($0) }
+                        }
+                        .pickerStyle(.menu)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        if when == OpenWhen.date {
+                            DatePicker("Откроется", selection: $openDate, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                            Text("До этой даты письмо у партнёра не появится совсем.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        } else {
+                            Text("Партнёр увидит запечатанный конверт и откроет его, когда будет нужно.")
+                                .font(.caption).foregroundStyle(.secondary)
+                        }
+                    }
+                    TextField(kind == .letter || kind == .secret || kind == .openwhen ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
                         .lineLimit(3...8)
                         .cuteInput()
                     if loading || busy { ProgressView() }
@@ -265,7 +293,7 @@ private struct PairMessageComposer: View {
     }
 
     private var ready: Bool {
-        kind == .letter || kind == .secret ? !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : data != nil
+        kind == .letter || kind == .secret || kind == .openwhen ? !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : data != nil
     }
 
     private func send() {
@@ -274,10 +302,40 @@ private struct PairMessageComposer: View {
         Task {
             defer { busy = false }
             do {
-                try await PairSpace.send("signal_" + kind.rawValue, title: kind.title, body: String(text.prefix(750)),
-                                         data: data, id: messageID, pair: pair)
+                if kind == .openwhen {
+                    try await PairSpace.send("signal_openwhen", title: OpenWhen.title(when), body: String(text.prefix(2000)),
+                                             detail: when, date: when == OpenWhen.date ? openDate : .now, id: messageID, pair: pair)
+                } else {
+                    try await PairSpace.send("signal_" + kind.rawValue, title: kind.title, body: String(text.prefix(750)),
+                                             data: data, id: messageID, pair: pair)
+                }
                 dismiss()
             } catch { self.error = error.localizedDescription }
         }
+    }
+}
+
+/// Письма «Открой, когда…»: по дате (сервер прячет до visible_at) или по настроению (запечатанный конверт).
+enum OpenWhen {
+    static let date = "date", sad = "sad"
+    static let all = [sad, "miss", "angry", "sleep", "proud", date]
+
+    static func title(_ id: String) -> String {
+        switch id {
+        case "sad": return "Открой, когда грустно"
+        case "miss": return "Открой, когда скучаешь"
+        case "angry": return "Открой, когда злишься на меня"
+        case "sleep": return "Открой, когда не спится"
+        case "proud": return "Открой, когда гордишься собой"
+        default: return "Открой в нужный день"
+        }
+    }
+
+    private static let key = "openwhen.opened"
+    static func isOpened(_ item: PairSpace.Item) -> Bool {
+        item.detail == date || (Store.defaults.stringArray(forKey: key) ?? []).contains(item.id.uuidString)
+    }
+    static func open(_ item: PairSpace.Item) {
+        Store.defaults.set((Store.defaults.stringArray(forKey: key) ?? []) + [item.id.uuidString], forKey: key)
     }
 }

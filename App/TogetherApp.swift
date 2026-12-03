@@ -52,7 +52,7 @@ private struct TogetherHome: View {
             CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }.tag(0)
             TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }.tag(1)
             GamesView().tabItem { Label("Игры", systemImage: "gamecontroller.fill") }.tag(2)
-            CalendarView().tabItem { Label("Календарь", systemImage: "calendar") }.tag(3)
+            MemoryTab().tabItem { Label("Память", systemImage: "photo.stack.fill") }.tag(3)
             NavigationStack { PairMessages(fromWidget: $widgetMessage) }
                 .tabItem { Label("Послания", systemImage: "envelope.fill") }.tag(4)
         }
@@ -68,6 +68,9 @@ private struct TogetherHome: View {
                 widgetMessage = action
                 activeTab = 4
             }
+        }
+        .onChange(of: store.openTab) { _, tab in
+            if let tab { activeTab = tab; store.openTab = nil }
         }
         .environmentObject(store)
         .tint(.love)
@@ -150,6 +153,9 @@ struct CounterView: View {
     @State private var burstID = UUID()
     @State private var showMeeting = false
     @State private var showNear = false
+    @State private var inbox: [Inbox.Event] = []
+    @State private var inboxSeen = Inbox.seen
+    @State private var showInbox = false
 
     var body: some View {
         NavigationStack {
@@ -187,6 +193,26 @@ struct CounterView: View {
                     Button("Аккаунт Together", systemImage: "person.badge.key") { showAccount = true }
                     Button("Оформление", systemImage: "paintpalette") { store.showAppearance = true }
                 } label: { Label("Настройки", systemImage: "gearshape") }
+                if store.pair != nil {
+                    Button {
+                        inboxSeen = Inbox.seen
+                        showInbox = true
+                        Inbox.markSeen()
+                    } label: {
+                        let unread = inbox.filter { $0.date > Inbox.seen }.count
+                        Image(systemName: unread > 0 ? "bell.badge.fill" : "bell.fill")
+                            .overlay(alignment: .topTrailing) {
+                                if unread > 0 {
+                                    Text(unread > 9 ? "9+" : "\(unread)")
+                                        .font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
+                                        .padding(.horizontal, 4).frame(minWidth: 16, minHeight: 16)
+                                        .background(Color.red, in: Capsule())
+                                        .offset(x: 9, y: -8)
+                                }
+                            }
+                    }
+                    .accessibilityLabel("Входящие")
+                }
                 Button { showPair = true } label: {
                     Image(systemName: store.pair == nil ? "person.2.slash" : "person.2.fill")
                 }
@@ -198,6 +224,13 @@ struct CounterView: View {
             .sheet(isPresented: $pickMood) { MoodPicker() }
             .sheet(isPresented: $showMeeting) { MeetingSheet() }
             .sheet(isPresented: $showNear) { NearSheet() }
+            .sheet(isPresented: $showInbox) { InboxView(events: inbox, seen: inboxSeen) }
+            .task(id: store.pair) {
+                while !Task.isCancelled {
+                    if store.pair != nil { inbox = await Inbox.load() }
+                    do { try await Task.sleep(for: .seconds(20)) } catch { break }
+                }
+            }
             .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
                 Button("OK") {}
             } message: { Text(error ?? "") }
@@ -568,7 +601,7 @@ struct CalendarView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        // Без своего NavigationStack: календарь живёт внутри вкладки «Память».
             ScrollView {
                 HStack {
                     Button { shift(-1) } label: { Image(systemName: "chevron.left") }
@@ -602,9 +635,7 @@ struct CalendarView: View {
                         .font(.caption).foregroundStyle(.red).padding(8)
                 }
             }
-            .navigationTitle("Календарь")
             .sheet(item: $selected) { DayView(date: $0.date) }
-        }
     }
 
     private func shift(_ n: Int) { month = cal.date(byAdding: .month, value: n, to: month)! }

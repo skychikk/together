@@ -73,6 +73,8 @@ final class Store: ObservableObject {
     @Published var cloudVersion = 0
     /// Открыто ли окно «Оформление» (живёт выше вкладок, чтобы не закрываться при смене темы).
     @Published var showAppearance = false
+    /// Какую вкладку открыть (например, из «Входящих»).
+    @Published var openTab: Int?
     private var applyingRemote = false
 
     init() {
