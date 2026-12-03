@@ -46,8 +46,7 @@ struct PairMessages: View {
         ScrollView {
             VStack(spacing: 14) {
                 if store.pair == nil {
-                    ContentUnavailableView("Подключи партнёра", systemImage: "person.2",
-                        description: Text("Открой окно «Пара» на вкладке «Мы»."))
+                    PairInvite()
                 } else {
                     voiceCard
                     LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {

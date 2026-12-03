@@ -41,7 +41,7 @@ private struct TogetherHome: View {
         }
         .id(themeID)  // новая тема — перерисовать все вкладки
         .fontDesign(.rounded)
-        .preferredColorScheme(Theme.current.dark ? .dark : nil)
+        .preferredColorScheme(Theme.current.dark ? .dark : .light)
         .sheet(isPresented: $store.showAppearance) { PairIcons().tint(.love).fontDesign(.rounded) }
         .onAppear { PairSpace.prepareDevice() }
         .onOpenURL { url in
@@ -145,7 +145,10 @@ struct CounterView: View {
                         if store.pair != nil {
                             thoughtButton
                             moodRow
+                        } else {
+                            PairInvite()
                         }
+                        if store.startDate != nil {
                         DatePicker(
                             "Начало отношений 💕",
                             selection: Binding(get: { store.startDate ?? .now }, set: { store.startDate = $0 }),
@@ -153,6 +156,7 @@ struct CounterView: View {
                             displayedComponents: .date
                         )
                         .card()
+                        }
                     }
                     .multilineTextAlignment(.center)
                     .padding()
@@ -218,7 +222,13 @@ struct CounterView: View {
                     .font(.system(size: 70))
                     .foregroundStyle(Theme.current.gradient)
                     .symbolEffect(.pulse)
-                Text("Укажи дату, когда всё началось").font(.headline)
+                Text("Когда всё началось?").font(.title3.bold())
+                Text("Выбери дату — и я начну считать ваши дни 💕")
+                    .font(.subheadline).foregroundStyle(.secondary)
+                DatePicker("Дата", selection: Binding(get: { store.startDate ?? .now }, set: { store.startDate = $0 }),
+                           in: ...Date.now, displayedComponents: .date)
+                    .labelsHidden()
+                    .padding(.top, 4)
             }
         }
         .frame(maxWidth: .infinity)
@@ -816,9 +826,16 @@ struct CoupleHeader: View {
 
     private func person(_ name: String, _ avatar: Data, _ line: String) -> some View {
         VStack(spacing: 3) {
+            if store.pair == nil && name == "Пока никого" {
+                Circle().fill(.white)
+                    .overlay(Circle().strokeBorder(Color.love.opacity(0.45), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))
+                    .overlay(Text("?").font(.system(size: 26, weight: .heavy, design: .rounded)).foregroundStyle(Color.love.opacity(0.55)))
+                    .frame(width: 60, height: 60)
+            } else {
             PairAvatar(name: name, data: avatar, size: 60)
                 .overlay(Circle().stroke(Color.white, lineWidth: 3))
                 .shadow(color: .love.opacity(0.3), radius: 6, y: 3)
+            }
             Text(verbatim: name).font(.subheadline.weight(.bold)).lineLimit(1)
             Text(verbatim: line).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
         }

@@ -13,8 +13,7 @@ struct PairVoice: View {
         ScrollView {
         VStack(spacing: 14) {
             if store.pair == nil {
-                ContentUnavailableView("Подключи партнёра", systemImage: "person.2",
-                    description: Text("Открой окно «Пара» на вкладке «Мы» и используй общий код."))
+                PairInvite()
             } else {
                 CardSection("Скажи это своим голосом") {
                     if audio.recording {

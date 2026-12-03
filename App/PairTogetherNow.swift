@@ -22,8 +22,7 @@ struct PairTogetherNow: View {
         ScrollView {
         VStack(spacing: 14) {
             if store.pair == nil {
-                ContentUnavailableView("Подключи партнёра", systemImage: "person.2",
-                    description: Text("Открой окно «Пара» на вкладке «Мы»."))
+                PairInvite()
             } else {
                 CardSection("Коснись экрана вместе") {
                     touchPad

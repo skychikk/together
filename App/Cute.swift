@@ -138,3 +138,30 @@ struct CardSection<Content: View>: View {
         .card()
     }
 }
+
+/// Карточка «подключи свою половинку» вместо пустого экрана, пока пары нет.
+struct PairInvite: View {
+    @State private var showPair = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(spacing: 12) {
+                Circle().fill(Theme.current.gradient).frame(width: 54, height: 54)
+                    .overlay(Image(systemName: "person.fill").font(.title2).foregroundStyle(.white))
+                Image(systemName: "heart.fill").font(.title2).foregroundStyle(Color.love).symbolEffect(.pulse)
+                Circle().fill(.white).frame(width: 54, height: 54)
+                    .overlay(Circle().strokeBorder(Color.love.opacity(0.45), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))
+                    .overlay(Text("?").font(.title2.weight(.heavy)).foregroundStyle(Color.love.opacity(0.55)))
+            }
+            .accessibilityHidden(true)
+            Text("Подключи свою половинку").font(.title3.bold())
+            Text("Здесь появятся нежности, настроение, послания и голосовые — для вас двоих.")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            Button { showPair = true } label: { Text("Подключить пару 💞").wideButton() }
+                .buttonStyle(CuteButtonStyle(filled: true))
+        }
+        .frame(maxWidth: .infinity)
+        .card()
+        .sheet(isPresented: $showPair) { PairView() }
+    }
+}
