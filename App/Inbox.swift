@@ -55,6 +55,8 @@ enum Inbox {
             switch item.kind {
             case "play_sketch": add(item, "pencil.and.scribble", "\(who(item)) нарисовал(а) загадку — угадай!", tab: 2)
             case "play_try": add(item, "pencil.and.scribble", "\(who(item)) пробует угадать твой рисунок", tab: 2)
+            case "play_truth": add(item, "quote.bubble.fill", "\(who(item)) ответил(а) на правду: «\(item.title)»", tab: 2)
+            case "play_dare": add(item, "flame.fill", "\(who(item)) выполнил(а) действие: «\(item.title)»", tab: 2)
             case "play_verdict": add(item, "checkmark.seal.fill", item.title == "yes" ? "Рисунок угадан верно ✅" : "Ответ к рисунку неверный ❌", tab: 2)
             default: add(item, "gamecontroller.fill", "\(who(item)) ответил(а) в «Играх»", tab: 2)
             }

@@ -225,6 +225,7 @@ private struct PairMessageComposer: View {
     @State private var busy = false
     @State private var error: String?
     @State private var messageID = UUID()
+    @State private var editing: EditablePhoto?
     @State private var when = OpenWhen.sad
     @State private var openDate = Calendar.current.date(byAdding: .day, value: 7, to: .now) ?? .now
 
@@ -280,14 +281,14 @@ private struct PairMessageComposer: View {
                 loading = true
                 defer { if !Task.isCancelled { loading = false } }
                 do {
-                    guard let bytes = try await photo.loadTransferable(type: Data.self),
-                          let image = UIImage(data: bytes), let jpeg = image.resized(1200).jpegData(compressionQuality: 0.78) else {
+                    guard let bytes = try await photo.loadTransferable(type: Data.self), let image = UIImage(data: bytes) else {
                         throw CocoaError(.fileReadCorruptFile)
                     }
-                    if !Task.isCancelled { data = jpeg; error = nil }
+                    if !Task.isCancelled { editing = EditablePhoto(image: image); error = nil }
                 } catch { if !Task.isCancelled { data = nil; self.error = "Не удалось открыть выбранное фото." } }
             }
             .sheet(isPresented: $drawing) { PairDrawing { bytes in data = bytes } }
+            .photoEditor($editing) { data = $0.resized(1200).jpegData(compressionQuality: 0.78) }
             .interactiveDismissDisabled(busy)
         }
     }

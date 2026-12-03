@@ -65,6 +65,15 @@ enum PairSpace {
         return try await Cloud.call("pair_space_list", args)
     }
 
+    /// Записи одного вида с датой (detail = yyyy-MM-dd) в промежутке. Нужен supabase-v18.sql.
+    static func days(_ kind: String, from: String, to: String, pair: String? = nil) async throws -> [Item] {
+        var args = try credentials(pair)
+        args["p_kind"] = kind
+        args["p_from"] = from
+        args["p_to"] = to
+        return try await Cloud.call("pair_space_days", args)
+    }
+
     static func file(_ item: Item, pair: String? = nil) async throws -> Data {
         var args = try credentials(pair)
         args["p_id"] = item.id.uuidString

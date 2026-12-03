@@ -156,6 +156,7 @@ private struct AddMemorySheet: View {
     @Environment(\.dismiss) private var dismiss
     @State private var pick: PhotosPickerItem?
     @State private var data: Data?
+    @State private var editing: EditablePhoto?
     @State private var caption = ""
     @State private var day = Date.now
     @State private var busy = false
@@ -195,14 +196,14 @@ private struct AddMemorySheet: View {
             .interactiveDismissDisabled(busy)
             .task(id: pick) {
                 guard let pick else { return }
-                guard let bytes = try? await pick.loadTransferable(type: Data.self), let image = UIImage(data: bytes),
-                      let jpeg = image.resized(1200).jpegData(compressionQuality: 0.78) else {
+                guard let bytes = try? await pick.loadTransferable(type: Data.self), let image = UIImage(data: bytes) else {
                     error = "Не удалось открыть выбранное фото."
                     return
                 }
-                data = jpeg
+                editing = EditablePhoto(image: image)
                 error = nil
             }
+            .photoEditor($editing) { data = $0.resized(1200).jpegData(compressionQuality: 0.78) }
         }
     }
 

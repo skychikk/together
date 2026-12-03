@@ -600,6 +600,7 @@ struct CalendarView: View {
     @EnvironmentObject var store: Store
     @State private var month = Calendar.current.date(from: Calendar.current.dateComponents([.year, .month], from: .now))!
     @State private var selected: DayItem?
+    @State private var dayPhotos: [String: PairSpace.Item] = [:]  // первое общее фото каждого дня месяца
 
     private let cal = Calendar.current
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 7)
@@ -630,7 +631,7 @@ struct CalendarView: View {
                     }
                     ForEach(Array(days.enumerated()), id: \.offset) { _, day in
                         if let day {
-                            DayCell(date: day, memory: store.memories[Store.key(day)])
+                            DayCell(date: day, memory: store.memories[Store.key(day)], extra: dayPhotos[Store.key(day)])
                                 .onTapGesture { selected = DayItem(date: day) }
                         } else {
                             Color.clear.frame(height: 52)
@@ -647,7 +648,16 @@ struct CalendarView: View {
                         .font(.caption).foregroundStyle(.red).padding(8)
                 }
             }
-            .sheet(item: $selected) { DayView(date: $0.date) }
+            .sheet(item: $selected, onDismiss: { Task { await loadPhotos() } }) { DayView(date: $0.date) }
+            .task(id: month) { await loadPhotos() }
+    }
+
+    private func loadPhotos() async {
+        guard store.pair != nil, let end = cal.date(byAdding: DateComponents(month: 1, day: -1), to: month),
+              let rows = try? await DayPhotos.list(from: month, to: end) else { return }
+        var first: [String: PairSpace.Item] = [:]
+        for row in rows where first[row.detail] == nil { first[row.detail] = row }
+        dayPhotos = first
     }
 
     private func shift(_ n: Int) { month = cal.date(byAdding: .month, value: n, to: month)! }
@@ -656,12 +666,20 @@ struct CalendarView: View {
 struct DayCell: View {
     let date: Date
     let memory: Memory?
+    var extra: PairSpace.Item?
+
+    private var hasPhoto: Bool { memory?.hasPhoto == true || extra != nil }
 
     var body: some View {
         ZStack {
             if memory?.hasPhoto == true, let img = Store.thumb(for: date) {
                 Image(uiImage: img).resizable().scaledToFill()
                     .overlay(Color.black.opacity(0.25))
+            } else if let extra {
+                Color.love.opacity(0.25)
+                    .overlay { DayPhotoImage(item: extra).allowsHitTesting(false) }
+                    .overlay(Color.black.opacity(0.25))
+                    .clipped()
             } else if memory != nil {
                 Color.love.opacity(0.25)
             } else {
@@ -669,7 +687,7 @@ struct DayCell: View {
             }
             Text("\(Calendar.current.component(.day, from: date))")
                 .font(.callout.bold())
-                .foregroundStyle(memory?.hasPhoto == true ? .white : .primary)
+                .foregroundStyle(hasPhoto ? .white : .primary)
         }
         .frame(height: 52)
         .frame(maxWidth: .infinity)
@@ -704,15 +722,7 @@ struct DayView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 14) {
-                    CardSection("Фото дня") {
-                        if let image {
-                            Image(uiImage: image).resizable().scaledToFit()
-                                .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                        }
-                        PhotosPicker(selection: $pick, matching: .images) {
-                            Label(image == nil ? "Добавить фото" : "Заменить фото", systemImage: "photo").wideButton()
-                        }
-                    }
+                    DayPhotosSection(date: date, legacy: image)
                     CardSection("Подпись") {
                         TextField("Что было в этот день?", text: $caption, axis: .vertical).cuteInput()
                     }

@@ -4,6 +4,7 @@ import UIKit
 struct PairDrawing: View {
     private struct Stroke {
         var color: Color
+        var width: CGFloat  // доля ширины холста — одинаково на экране и в сохранённой картинке
         var points: [CGPoint]
     }
 
@@ -14,19 +15,20 @@ struct PairDrawing: View {
     @State private var lines: [Stroke] = []
     @State private var segment: [CGPoint] = []
     @State private var color: Color = .love
+    @State private var brush: CGFloat = 1.0 / 80
 
     var body: some View {
         NavigationStack {
             VStack(spacing: 14) {
                 GeometryReader { geometry in
-                    drawingCanvas(lines + [Stroke(color: color, points: segment)]).background(.white)
+                    drawingCanvas(lines + [Stroke(color: color, width: brush, points: segment)]).background(.white)
                         .gesture(DragGesture(minimumDistance: 0).onChanged {
                             let size = geometry.size
                             segment.append(CGPoint(
                                 x: max(0, min(1, $0.location.x / max(size.width, 1))),
                                 y: max(0, min(1, $0.location.y / max(size.height, 1)))
                             ))
-                        }.onEnded { _ in lines.append(Stroke(color: color, points: segment)); segment = [] })
+                        }.onEnded { _ in lines.append(Stroke(color: color, width: brush, points: segment)); segment = [] })
                 }
                 .aspectRatio(1, contentMode: .fit)
                 .clipShape(RoundedRectangle(cornerRadius: 22, style: .continuous))
@@ -47,6 +49,18 @@ struct PairDrawing: View {
                     }
                     .padding(.horizontal, 4).padding(.vertical, 8)
                 }
+
+                HStack(spacing: 12) {
+                    Circle().fill(color).frame(width: 8, height: 8)
+                    Slider(value: $brush, in: 0.004...0.07)
+                        .accessibilityLabel("Толщина кисти")
+                    Circle().fill(color).frame(width: 30, height: 30)
+                }
+                .padding(.horizontal, 6)
+                .overlay(alignment: .top) {
+                    Text("Толщина кисти").font(.caption.weight(.bold)).foregroundStyle(.secondary).offset(y: -18)
+                }
+                .padding(.top, 10)
 
                 Button("Стереть последний штрих", systemImage: "arrow.uturn.backward") {
                     if !lines.isEmpty { lines.removeLast() }
@@ -78,7 +92,7 @@ struct PairDrawing: View {
                     path.addLines(stroke.points.map { CGPoint(x: $0.x * size.width, y: $0.y * size.height) })
                 }
                 context.stroke(path, with: .color(stroke.color),
-                               style: StrokeStyle(lineWidth: size.width / 80, lineCap: .round, lineJoin: .round))
+                               style: StrokeStyle(lineWidth: size.width * stroke.width, lineCap: .round, lineJoin: .round))
             }
         }
     }

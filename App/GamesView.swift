@@ -31,6 +31,18 @@ struct GamesView: View {
                             gameTile("Это или то", "Быстрый выбор", "arrow.left.arrow.right") { ThisOrThatGame() }
                         }
                         gameTile("Угадай рисунок 🎨", "Один рисует, другой угадывает", "pencil.and.scribble") { SketchGame() }
+                        if Games.adultUnlocked {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                                gameTile("Что выберешь? 🔥", "Варианты ответа", "flame.circle.fill") { HotPickGame() }
+                                gameTile("Да, нет, может быть", "Фантазии 18+", "hand.thumbsup.fill") { YesNoMaybeGame() }
+                                gameTile("Кто из нас? 🔥", "Пикантная версия", "person.2.wave.2.fill") {
+                                    WhoGame(title: "Кто из нас? 🔥", list: Games.hotWho, kind: "hotwho")
+                                }
+                                gameTile("Угадай ответ 🔥", "Как хорошо знаешь в постели", "questionmark.bubble.fill") {
+                                    GuessGame(title: "Угадай ответ 🔥", list: Games.hotGuesses, kind: "hotguess")
+                                }
+                            }
+                        }
                         if !Games.adultUnlocked && category != "adult" { adultLock }
                     }
                 }
@@ -222,19 +234,22 @@ private func verdict(_ match: Bool, yes: String, no: String) -> some View {
 // MARK: - Кто из нас?
 
 private struct WhoGame: View {
+    var title = "Кто из нас?"
+    var list = Games.who
+    var kind = "who"  // вид записи и начало ключа ответа
     @State private var i = 0
     @State private var version = 0
     @State private var error: String?
 
     var body: some View {
-        GameScreen(title: "Кто из нас?", version: $version) {
+        GameScreen(title: title, version: $version) {
             let _ = version
-            let key = "who.\(i % Games.who.count)"
+            let key = "\(kind).\(i % list.count)"
             let mine = Games.mine[key]
             let partner = Games.partner[key]
             VStack(spacing: 14) {
-                Text("\(i % Games.who.count + 1) из \(Games.who.count)").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
-                Text(Games.who[i % Games.who.count]).font(.title3.bold()).multilineTextAlignment(.center)
+                Text("\(i % list.count + 1) из \(list.count)").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                Text(list[i % list.count]).font(.title3.bold()).multilineTextAlignment(.center)
                 HStack(spacing: 10) {
                     choice("Я", picked: mine == "me") { vote(key, "me") }
                     choice(Thoughts.pronoun, picked: mine == "you") { vote(key, "you") }
@@ -258,7 +273,7 @@ private struct WhoGame: View {
 
     private func vote(_ key: String, _ value: String) {
         Task {
-            do { try await Games.answer("who", key: key, value: value); version += 1 }
+            do { try await Games.answer(kind, key: key, value: value); version += 1 }
             catch { self.error = error.localizedDescription }
         }
     }
@@ -313,21 +328,24 @@ private struct ThisOrThatGame: View {
 
 /// Сначала отвечаешь про себя, потом угадываешь ответ партнёра. Хранится как «мой:угадал».
 private struct GuessGame: View {
+    var title = "Угадай ответ"
+    var list = Games.guesses  // у каждого вопроса ровно 4 варианта
+    var kind = "guess"
     @State private var i = 0
     @State private var own: Int?
     @State private var version = 0
     @State private var error: String?
 
     var body: some View {
-        GameScreen(title: "Угадай ответ", version: $version) {
+        GameScreen(title: title, version: $version) {
             let _ = version
-            let n = i % Games.guesses.count
-            let g = Games.guesses[n]
-            let key = "guess.\(n)"
+            let n = i % list.count
+            let g = list[n]
+            let key = "\(kind).\(n)"
             let mine = parse(Games.mine[key])
             let partner = parse(Games.partner[key])
             VStack(spacing: 12) {
-                Text("\(n + 1) из \(Games.guesses.count)").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                Text("\(n + 1) из \(list.count)").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                 Text(g.question).font(.title3.bold()).multilineTextAlignment(.center)
                 if let mine {
                     Text("Ты: «\(g.options[mine.own])», угадываешь «\(g.options[mine.guess])»")
@@ -363,7 +381,7 @@ private struct GuessGame: View {
 
     private func save(_ key: String, _ value: String) {
         Task {
-            do { try await Games.answer("guess", key: key, value: value); version += 1 }
+            do { try await Games.answer(kind, key: key, value: value); version += 1 }
             catch { self.error = error.localizedDescription }
         }
     }
@@ -373,8 +391,13 @@ private struct GuessGame: View {
 
 /// Локальная игра: карточки тянутся случайно, «жарко» доступно после 18+ у обоих.
 private struct TruthDareGame: View {
+    @EnvironmentObject var store: Store
     @State private var hot = false
-    @State private var card: (title: String, text: String)?
+    @State private var card: (truth: Bool, text: String)?
+    @State private var answer = ""
+    @State private var rows: [PairSpace.Item] = []
+    @State private var busy = false
+    @State private var error: String?
 
     var body: some View {
         ScrollView {
@@ -390,26 +413,211 @@ private struct TruthDareGame: View {
                         .font(.footnote).foregroundStyle(.secondary)
                 }
                 VStack(spacing: 10) {
-                    Text(card?.title ?? "Выбирай 👇").font(.caption.weight(.heavy)).opacity(0.85)
+                    Text(card.map { $0.truth ? "ПРАВДА" : "ДЕЙСТВИЕ" } ?? "Выбирай 👇").font(.caption.weight(.heavy)).opacity(0.85)
                     Text(card?.text ?? "Правда или действие?").font(.title3.bold()).multilineTextAlignment(.center)
                 }
                 .foregroundStyle(.white)
                 .frame(maxWidth: .infinity, minHeight: 160)
                 .padding()
                 .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-                HStack(spacing: 10) {
-                    choice("Правда", picked: false) {
-                        card = ("ПРАВДА", (hot ? Games.hotTruths : Games.truths).randomElement() ?? "")
-                    }
-                    choice("Действие", picked: true) {
-                        card = ("ДЕЙСТВИЕ", (hot ? Games.hotDares : Games.dares).randomElement() ?? "")
+                if let card, store.pair != nil {
+                    if card.truth {
+                        VStack(alignment: .leading, spacing: 10) {
+                            TextField("Твой честный ответ…", text: $answer, axis: .vertical).lineLimit(2...6).cuteInput()
+                            Button { send("play_truth", card.text, answer) } label: { Text("Отправить ответ 💌").wideButton() }
+                                .buttonStyle(CuteButtonStyle(filled: true))
+                                .disabled(answer.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
+                        }
+                        .card()
+                    } else {
+                        Button { send("play_dare", card.text, "") } label: { Text("Выполнено ✅").wideButton() }
+                            .buttonStyle(CuteButtonStyle(filled: true))
+                            .disabled(busy)
                     }
                 }
+                HStack(spacing: 10) {
+                    choice("Правда", picked: false) {
+                        answer = ""
+                        card = (true, (hot ? Games.hotTruths : Games.truths).randomElement() ?? "")
+                    }
+                    choice("Действие", picked: true) {
+                        answer = ""
+                        card = (false, (hot ? Games.hotDares : Games.dares).randomElement() ?? "")
+                    }
+                }
+                history
             }
             .padding()
         }
         .themed()
         .navigationTitle("Правда или действие")
         .navigationBarTitleDisplayMode(.inline)
+        .task(id: store.pair) {
+            while !Task.isCancelled {
+                await load()
+                do { try await Task.sleep(for: .seconds(8)) } catch { break }
+            }
+        }
+        .modifier(Sender(error: $error))
+    }
+
+    @ViewBuilder private var history: some View {
+        let items = rows.filter { $0.kind == "play_truth" || $0.kind == "play_dare" }
+        if !items.isEmpty {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Ваши правды и действия").font(.title3.bold())
+                ForEach(items) { item in
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: (item.mine ? "Ты" : (item.name.isEmpty ? "Партнёр" : item.name))
+                             + (item.kind == "play_truth" ? " · правда" : " · действие выполнено ✅"))
+                            .font(.caption.weight(.heavy)).foregroundStyle(Color.love)
+                        Text(verbatim: item.title).font(.subheadline.weight(.semibold))
+                        if !item.body.isEmpty { Text(verbatim: "«\(item.body)»").font(.body) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    if item.id != items.last?.id { Divider() }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+        }
+    }
+
+    private func send(_ kind: String, _ question: String, _ text: String) {
+        guard let pair = store.pair else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await PairSpace.send(kind, title: String(question.prefix(300)),
+                                         body: String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000)), pair: pair)
+                UINotificationFeedbackGenerator().notificationOccurred(.success)
+                answer = ""
+                card = nil
+                await load()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private func load() async {
+        guard let pair = store.pair, let fresh = try? await PairSpace.list("play", pair: pair) else { return }
+        rows = fresh
+    }
+}
+
+// MARK: - Что выберешь? 🔥
+
+private struct HotPickGame: View {
+    @State private var i = 0
+    @State private var version = 0
+    @State private var error: String?
+
+    var body: some View {
+        GameScreen(title: "Что выберешь? 🔥", version: $version) {
+            let _ = version
+            if !Games.adultUnlocked {
+                Text("Эта игра откроется, когда вы оба подтвердите 18+ на вкладке «Игры».")
+                    .font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity).card()
+            } else {
+                let n = i % Games.hotPicks.count
+                let q = Games.hotPicks[n]
+                let key = "hot.\(n)"
+                let mine = Games.mine[key].flatMap { Int($0) }
+                let partner = Games.partner[key].flatMap { Int($0) }
+                VStack(spacing: 12) {
+                    Text("\(n + 1) из \(Games.hotPicks.count)").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    Text(q.question).font(.title3.bold()).multilineTextAlignment(.center)
+                    ForEach(q.options.indices, id: \.self) { o in
+                        choice(q.options[o], picked: mine == o) { pick(key, o) }
+                    }
+                    if mine != nil {
+                        if let partner, q.options.indices.contains(partner) {
+                            verdict(mine == partner, yes: "Вы выбрали одно и то же 🔥",
+                                    no: "\(Thoughts.pronoun) выбрал(а): «\(q.options[partner])»")
+                        } else {
+                            Text("Ждём ответа: \(Thoughts.pronoun)").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    } else if partner != nil {
+                        Text("\(Thoughts.pronoun) уже ответил(а). Выбери сам(а), чтобы увидеть 🙈")
+                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .card()
+                Button { i += 1 } label: { Text("Дальше").wideButton() }.buttonStyle(CuteButtonStyle())
+            }
+        }
+        .modifier(Sender(error: $error))
+    }
+
+    private func pick(_ key: String, _ value: Int) {
+        Task {
+            do { try await Games.answer("hot", key: key, value: String(value)); version += 1 }
+            catch { self.error = error.localizedDescription }
+        }
+    }
+}
+
+// MARK: - Да, нет, может быть 🔥
+
+/// 18+: на каждую фантазию — «Да», «Может быть» или «Нет». Ответ партнёра виден после своего,
+/// а сверху — то, что интересно вам обоим.
+private struct YesNoMaybeGame: View {
+    @State private var i = 0
+    @State private var version = 0
+    @State private var error: String?
+
+    private let options = [("yes", "Да 🔥"), ("maybe", "Может быть 🤔"), ("no", "Нет 🙅")]
+
+    var body: some View {
+        GameScreen(title: "Да, нет, может быть", version: $version) {
+            let _ = version
+            if !Games.adultUnlocked {
+                Text("Эта игра откроется, когда вы оба подтвердите 18+ на вкладке «Игры».")
+                    .font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity).card()
+            } else {
+                let both = Games.fantasies.indices.filter {
+                    let m = Games.mine["ynm.\($0)"], p = Games.partner["ynm.\($0)"]
+                    return (m == "yes" || m == "maybe") && (p == "yes" || p == "maybe")
+                }
+                if !both.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Интересно вам обоим 💞").font(.headline)
+                        ForEach(both, id: \.self) { Text("• " + Games.fantasies[$0]).font(.subheadline) }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .card()
+                }
+                let n = i % Games.fantasies.count
+                let key = "ynm.\(n)"
+                let mine = Games.mine[key]
+                let partner = Games.partner[key]
+                VStack(spacing: 12) {
+                    Text("\(n + 1) из \(Games.fantasies.count)").font(.caption.weight(.heavy)).foregroundStyle(.secondary)
+                    Text(Games.fantasies[n]).font(.title3.bold()).multilineTextAlignment(.center)
+                    ForEach(options, id: \.0) { option in
+                        choice(option.1, picked: mine == option.0) { pick(key, option.0) }
+                    }
+                    if mine != nil {
+                        if let partner, let label = options.first(where: { $0.0 == partner })?.1 {
+                            verdict(mine == partner, yes: "Ответили одинаково 💞", no: "\(Thoughts.pronoun): \(label)")
+                        } else {
+                            Text("Ждём ответа: \(Thoughts.pronoun)").font(.subheadline).foregroundStyle(.secondary)
+                        }
+                    }
+                }
+                .frame(maxWidth: .infinity)
+                .card()
+                Button { i += 1 } label: { Text("Дальше").wideButton() }.buttonStyle(CuteButtonStyle())
+            }
+        }
+        .modifier(Sender(error: $error))
+    }
+
+    private func pick(_ key: String, _ value: String) {
+        Task {
+            do { try await Games.answer("ynm", key: key, value: value); version += 1 }
+            catch { self.error = error.localizedDescription }
+        }
     }
 }
