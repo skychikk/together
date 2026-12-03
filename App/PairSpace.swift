@@ -111,14 +111,14 @@ enum PairSpace {
         if rows.contains(where: { $0.kind == "room_profile" && $0.mine && ($0.id != mySlot || (d.string(forKey: sentKey) == stamp && $0.title != name)) }) {
             d.set(UUID().uuidString, forKey: "pairSpace.device")
             for key in d.dictionaryRepresentation().keys where key.hasPrefix("pairSpace.\(pair).") { d.removeObject(forKey: key) }
-            d.set("Исправлен общий код устройства — профиль отправлен заново", forKey: statusKey)
+            d.set("Исправлен общий код устройства — профиль отправлен заново (\(Date.now.formatted(date: .abbreviated, time: .shortened)))", forKey: "pairSpace.lastFix")
             return await syncProfiles()
         }
         // Своего профиля на сервере нет (например, пару пересоздали) — отправим заново в следующий раз.
         if !rows.contains(where: { $0.kind == "room_profile" && $0.mine }) { d.removeObject(forKey: sentKey) }
         let profiles = rows.filter { $0.kind == "room_profile" && !$0.mine }
         guard let other = profiles.first(where: { $0.title != name }) ?? profiles.first else {
-            d.set("Профиль партнёра ещё не пришёл: на втором телефоне откройте приложение", forKey: statusKey)
+            d.set("Профиль партнёра ещё не пришёл: на втором телефоне откройте приложение. Записей профилей: \(rows.filter { $0.kind == "room_profile" }.count), моих: \(rows.filter { $0.kind == "room_profile" && $0.mine }.count)", forKey: statusKey)
             return false
         }
         d.set("Профиль партнёра получен ✓", forKey: statusKey)

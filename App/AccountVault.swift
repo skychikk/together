@@ -105,7 +105,9 @@ enum AccountVault {
             merged.role = current.role
             merged.start = merged.start ?? current.start
         }
-        if merged.device == nil { merged.device = importing ? current.device : UUID().uuidString }
+        // Код устройства принадлежит телефону, а не аккаунту: иначе вход в аккаунт на другом телефоне
+        // даёт двум телефонам один код, и каждый считает профиль партнёра своим («Ждём»).
+        merged.device = current.device ?? merged.device ?? UUID().uuidString
 
         try fileManager.createDirectory(at: target, withIntermediateDirectories: true)
         let diskProfile = target.appendingPathComponent("account-profile.json")

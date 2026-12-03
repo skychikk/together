@@ -510,6 +510,9 @@ struct PairView: View {
                             if let status = Store.defaults.string(forKey: PairSpace.statusKey) {
                                 Text(verbatim: status).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                             }
+                            if let fix = Store.defaults.string(forKey: "pairSpace.lastFix") {
+                                Text(verbatim: fix).font(.caption2).foregroundStyle(.secondary)
+                            }
                             Button {
                                 Task {
                                     await store.sync()
