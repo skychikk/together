@@ -52,7 +52,12 @@ enum Inbox {
         }
         // Ответы в играх не раскрываем: только факт ответа.
         for item in p where !item.mine && item.detail != "adult" {
-            add(item, "gamecontroller.fill", "\(who(item)) ответил(а) в «Играх»", tab: 2)
+            switch item.kind {
+            case "play_sketch": add(item, "pencil.and.scribble", "\(who(item)) нарисовал(а) загадку — угадай!", tab: 2)
+            case "play_try": add(item, "pencil.and.scribble", "\(who(item)) пробует угадать твой рисунок", tab: 2)
+            case "play_verdict": add(item, "checkmark.seal.fill", item.title == "yes" ? "Рисунок угадан верно ✅" : "Ответ к рисунку неверный ❌", tab: 2)
+            default: add(item, "gamecontroller.fill", "\(who(item)) ответил(а) в «Играх»", tab: 2)
+            }
         }
         for item in dt where !item.mine {
             switch item.kind {

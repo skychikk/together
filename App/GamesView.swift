@@ -30,6 +30,7 @@ struct GamesView: View {
                             gameTile("Угадай ответ", "Как хорошо знаешь", "questionmark.bubble.fill") { GuessGame() }
                             gameTile("Это или то", "Быстрый выбор", "arrow.left.arrow.right") { ThisOrThatGame() }
                         }
+                        gameTile("Угадай рисунок 🎨", "Один рисует, другой угадывает", "pencil.and.scribble") { SketchGame() }
                         if !Games.adultUnlocked && category != "adult" { adultLock }
                     }
                 }
