@@ -43,7 +43,7 @@ SwiftUI-приложение (iOS 17) + WidgetKit для пары (Влад и �
 6. Воспоминания и планы (вкладка «Память»).
 
 ## Текущее состояние (2026-12-03)
-Последняя сборка: **v12** (ветка `codex/together-v12`) — (https://github.com/skychikk/together/actions/runs/47127953420) — ждёт проверки Владом. v11 (`codex/together-v11`, игры) Влад поставил. `main` = v10.2.
+Последняя сборка: **v12** (ветка `codex/together-v12`) — (https://github.com/skychikk/together/actions/runs/47127953420) — проверена Владом: «Всё работает». `main` = v12.
 - v12: заставка при запуске (`App/Welcome.swift`: `SplashView`), без аккаунта — экран «Регистрация / Вход» (`WelcomeView` → `TogetherAccountView(creating:back:)`, Google или почта+пароль+код из письма).
 - v12: «в сети» — каждый телефон раз в 30 с пишет `near_online` (в `Feelings.refresh`), зелёная точка у аватарки партнёра, если отметка < 75 с (`Feelings.partnerOnline`).
 - v12: `PairSpace.syncProfiles` переотправляет свой профиль, если его нет на сервере (лечит «Ждём 💌»).
