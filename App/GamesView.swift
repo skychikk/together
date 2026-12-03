@@ -31,6 +31,11 @@ struct GamesView: View {
                             gameTile("Это или то", "Быстрый выбор", "arrow.left.arrow.right") { ThisOrThatGame() }
                         }
                         gameTile("Угадай рисунок 🎨", "Один рисует, другой угадывает", "pencil.and.scribble") { SketchGame() }
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                            gameTile("Крестики-нолики ❌⭕", "По очереди", "number") { TicTacToeGame() }
+                            gameTile("Викторина про нас 🧠", "Вопросы о себе", "brain.head.profile") { QuizGame() }
+                        }
+                        gameTile("Морской бой ⚓", "Поле 8×8, каждый со своего телефона", "scope") { SeaBattleGame() }
                         if Games.adultUnlocked {
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                                 gameTile("Что выберешь? 🔥", "Варианты ответа", "flame.circle.fill") { HotPickGame() }
@@ -41,7 +46,10 @@ struct GamesView: View {
                                 gameTile("Угадай ответ 🔥", "Как хорошо знаешь в постели", "questionmark.bubble.fill") {
                                     GuessGame(title: "Угадай ответ 🔥", list: Games.hotGuesses, kind: "hotguess")
                                 }
+                                gameTile("Кубики страсти 🎲", "Действие + место", "dice.fill") { DiceGame() }
+                                gameTile("Карта желаний 🗺️", "Где приятнее всего", "map.fill") { WishMapGame() }
                             }
+                            gameTile("Задание на вечер 🔥", "Новое каждый день", "moon.stars.fill") { EveningTaskGame() }
                         }
                         if !Games.adultUnlocked && category != "adult" { adultLock }
                     }
@@ -184,7 +192,7 @@ struct GamesView: View {
 // MARK: - Общая обёртка мини-игры
 
 /// Экран игры: карточка с вопросом, ответы, кнопка «Дальше». Обновляет ответы партнёра раз в 8 секунд.
-private struct GameScreen<Content: View>: View {
+struct GameScreen<Content: View>: View {
     let title: String
     @Binding var version: Int
     @ViewBuilder let content: Content
@@ -207,7 +215,7 @@ private struct GameScreen<Content: View>: View {
 }
 
 /// Отправка ответа с ошибкой в алерте — общая для мини-игр.
-private struct Sender: ViewModifier {
+struct Sender: ViewModifier {
     @Binding var error: String?
 
     func body(content: Content) -> some View {
@@ -217,14 +225,14 @@ private struct Sender: ViewModifier {
     }
 }
 
-private func choice(_ title: String, picked: Bool, action: @escaping () -> Void) -> some View {
+func choice(_ title: String, picked: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
         Text(verbatim: title).font(.headline).frame(maxWidth: .infinity, minHeight: 40)
     }
     .buttonStyle(CuteButtonStyle(filled: picked))
 }
 
-private func verdict(_ match: Bool, yes: String, no: String) -> some View {
+func verdict(_ match: Bool, yes: String, no: String) -> some View {
     Text(match ? yes : no)
         .font(.headline)
         .padding(.horizontal, 16).padding(.vertical, 8)

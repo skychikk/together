@@ -57,6 +57,11 @@ enum Inbox {
             case "play_try": add(item, "pencil.and.scribble", "\(who(item)) пробует угадать твой рисунок", tab: 2)
             case "play_truth": add(item, "quote.bubble.fill", "\(who(item)) ответил(а) на правду: «\(item.title)»", tab: 2)
             case "play_dare": add(item, "flame.fill", "\(who(item)) выполнил(а) действие: «\(item.title)»", tab: 2)
+            case "play_xo": add(item, "number", "\(who(item)) зовёт в крестики-нолики", tab: 2)
+            case "play_sea": add(item, "scope", "\(who(item)) зовёт в морской бой", tab: 2)
+            case "play_quiz": add(item, "brain.head.profile", "Новый вопрос викторины: «\(item.title)»", tab: 2)
+            case "play_dice": add(item, "dice.fill", "\(who(item)) бросил(а) кубики: \(item.title)", tab: 2)
+            case "play_xomove", "play_seaboard", "play_seashot", "play_quizans": break
             case "play_verdict": add(item, "checkmark.seal.fill", item.title == "yes" ? "Рисунок угадан верно ✅" : "Ответ к рисунку неверный ❌", tab: 2)
             default: add(item, "gamecontroller.fill", "\(who(item)) ответил(а) в «Играх»", tab: 2)
             }
