@@ -55,6 +55,11 @@ extension Feelings {
     /// Скачивает всё от партнёра. Возвращает баннер, если пришёл комплимент или просьба о поддержке.
     static func refresh() async -> Alert? {
         guard let pair = d.string(forKey: "pair"), UUID(uuidString: pair) != nil else { return nil }
+        // «В сети»: пока приложение открыто, раз в 30 секунд отмечаемся.
+        if Date.now.timeIntervalSince1970 - d.double(forKey: "near.onlineSentAt") > 30,
+           (try? await put("near_online", title: "")) != nil {
+            d.set(Date.now.timeIntervalSince1970, forKey: "near.onlineSentAt")
+        }
         async let feel = try? PairSpace.list("feel", pair: pair)
         async let near = try? PairSpace.list("near", pair: pair)
         async let dates = try? PairSpace.list("date", pair: pair)
@@ -89,8 +94,16 @@ extension Feelings {
             d.set(place.body, forKey: "near.city.partner")
             d.set(place.detail, forKey: "near.tz.partner")
         }
+        if let online = (n ?? []).first(where: { $0.kind == "near_online" && !$0.mine }) {
+            d.set(online.date.timeIntervalSince1970, forKey: "near.online.partner")
+        }
         await refreshWeather()
         return alert
+    }
+
+    /// Партнёр в сети: отмечался меньше 75 секунд назад (отметка раз в 30 с, проверка раз в 8 с).
+    static var partnerOnline: Bool {
+        Date.now.timeIntervalSince1970 - d.double(forKey: "near.online.partner") < 75
     }
 
     // MARK: где мы

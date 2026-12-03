@@ -99,8 +99,10 @@ enum PairSpace {
                                        data: photo.isEmpty ? nil : photo, id: slot("profile", in: pair), pair: pair)
             if sent != nil { d.set(stamp, forKey: sentKey) }
         }
-        guard let rows = try? await list("room", pair: pair), d.string(forKey: "pair") == pair,
-              let other = rows.first(where: { $0.kind == "room_profile" && !$0.mine }) else { return false }
+        guard let rows = try? await list("room", pair: pair), d.string(forKey: "pair") == pair else { return false }
+        // Своего профиля на сервере нет (например, пару пересоздали) — отправим заново в следующий раз.
+        if !rows.contains(where: { $0.kind == "room_profile" && $0.mine }) { d.removeObject(forKey: sentKey) }
+        guard let other = rows.first(where: { $0.kind == "room_profile" && !$0.mine }) else { return false }
         var changed = d.string(forKey: "partner.name") != other.title
         d.set(other.title, forKey: "partner.name")
         if d.double(forKey: "partner.avatarMs") != Double(other.created_ms) {

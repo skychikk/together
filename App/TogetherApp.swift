@@ -4,20 +4,36 @@ import PhotosUI
 @main
 struct TogetherApp: App {
     @StateObject private var account = TogetherAccount()
+    @State private var splash = true
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
-            TogetherHome()
-                .id(account.scope)
-                .environmentObject(account)
-                .task {
-                    await account.restore()
-                    while !Task.isCancelled {
-                        if scenePhase == .active { await account.sync() }
-                        do { try await Task.sleep(for: .seconds(25)) } catch { break }
-                    }
+            ZStack {
+                if account.isActive {
+                    TogetherHome().id(account.scope).transition(.opacity)
+                } else {
+                    WelcomeView().fontDesign(.rounded).tint(.love)
+                        .preferredColorScheme(Theme.current.dark ? .dark : nil)
+                        .transition(.opacity)
                 }
+                if splash {
+                    SplashView().transition(.opacity.combined(with: .scale(scale: 1.15))).zIndex(1)
+                }
+            }
+            .animation(.easeInOut(duration: 0.45), value: account.isActive)
+            .environmentObject(account)
+            .task {
+                try? await Task.sleep(for: .milliseconds(1500))
+                withAnimation(.easeInOut(duration: 0.5)) { splash = false }
+            }
+            .task {
+                await account.restore()
+                while !Task.isCancelled {
+                    if scenePhase == .active { await account.sync() }
+                    do { try await Task.sleep(for: .seconds(25)) } catch { break }
+                }
+            }
         }
     }
 }
@@ -825,16 +841,17 @@ struct CoupleHeader: View {
         let partnerLine = [Feelings.status("partner")?.text(for: Thoughts.partnerRole), Feelings.partnerTime()]
             .compactMap { $0 }.joined(separator: " · ")
         HStack(spacing: 10) {
-            person(myName.isEmpty ? "Я" : myName, myAvatar, Feelings.status("mine")?.text(for: Store.role) ?? "")
+            person(myName.isEmpty ? "Я" : myName, myAvatar, Feelings.status("mine")?.text(for: Store.role) ?? "", online: false)
             Image(systemName: "heart.fill")
                 .font(.title)
                 .foregroundStyle(Theme.current.gradient)
                 .symbolEffect(.pulse)
-            person(partnerName.isEmpty ? (store.pair == nil ? "Пока никого" : "Ждём 💌") : partnerName, partnerAvatar, partnerLine)
+            person(partnerName.isEmpty ? (store.pair == nil ? "Пока никого" : "Ждём 💌") : partnerName, partnerAvatar, partnerLine,
+                   online: store.pair != nil && Feelings.partnerOnline)
         }
     }
 
-    private func person(_ name: String, _ avatar: Data, _ line: String) -> some View {
+    private func person(_ name: String, _ avatar: Data, _ line: String, online: Bool) -> some View {
         VStack(spacing: 3) {
             if store.pair == nil && name == "Пока никого" {
                 Circle().fill(Color.cardFill)
@@ -845,6 +862,16 @@ struct CoupleHeader: View {
             PairAvatar(name: name, data: avatar, size: 60)
                 .overlay(Circle().stroke(Color.cardFill, lineWidth: 3))
                 .shadow(color: .love.opacity(0.3), radius: 6, y: 3)
+                .overlay(alignment: .bottomTrailing) {
+                    if online {
+                        Circle().fill(Color.green).frame(width: 16, height: 16)
+                            .overlay(Circle().stroke(Color.cardFill, lineWidth: 3))
+                            .offset(x: -2, y: -2)
+                            .transition(.scale.combined(with: .opacity))
+                            .accessibilityLabel("В сети")
+                    }
+                }
+                .animation(.spring(response: 0.4, dampingFraction: 0.7), value: online)
             }
             Text(verbatim: name).font(.subheadline.weight(.bold)).lineLimit(1)
             Text(verbatim: line).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)

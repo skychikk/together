@@ -133,7 +133,9 @@ final class TogetherAccount: ObservableObject {
 struct TogetherAccountView: View {
     @EnvironmentObject private var account: TogetherAccount
     @Environment(\.dismiss) private var dismiss
-    @State private var creating = false
+    @State private var creating: Bool
+    /// Задан на стартовом экране: вместо «Готово» кнопка «Назад» к выбору «Регистрация / Вход».
+    private let back: (() -> Void)?
     @State private var verifying = false
     @State private var email = ""
     @State private var password = ""
@@ -143,6 +145,11 @@ struct TogetherAccountView: View {
     @State private var busy = false
     @State private var failure: String?
     @State private var resendAfter = Date.distantPast
+
+    init(creating: Bool = false, back: (() -> Void)? = nil) {
+        _creating = State(initialValue: creating)
+        self.back = back
+    }
 
     var body: some View {
         NavigationStack {
@@ -166,7 +173,16 @@ struct TogetherAccountView: View {
             }
             .navigationTitle(title)
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar { Button("Готово") { dismiss() }.disabled(busy) }
+            .toolbar {
+                if let back {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Button { account.cancelRegistration(); back() } label: { Label("Назад", systemImage: "chevron.left") }
+                            .disabled(busy)
+                    }
+                } else {
+                    Button("Готово") { dismiss() }.disabled(busy)
+                }
+            }
             .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
             .interactiveDismissDisabled(busy)
             .task { canGoogle = await AccountAPI.canSignInWithGoogle() }
@@ -212,17 +228,17 @@ struct TogetherAccountView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             logo
-            if canGoogle {
-                Button { run { try await account.signInWithGoogle() } } label: {
-                    Label("Войти через Google", systemImage: "person.crop.circle.fill").wideButton()
-                }
-                .buttonStyle(CuteButtonStyle())
-                .disabled(busy)
-                HStack {
-                    Capsule().fill(Color.love.opacity(0.2)).frame(height: 2)
-                    Text("или по почте").font(.footnote.weight(.heavy)).foregroundStyle(.secondary).fixedSize()
-                    Capsule().fill(Color.love.opacity(0.2)).frame(height: 2)
-                }
+        }
+        if canGoogle {
+            Button { run { try await account.signInWithGoogle() } } label: {
+                Label(creating ? "Регистрация через Google" : "Войти через Google", systemImage: "person.crop.circle.fill").wideButton()
+            }
+            .buttonStyle(CuteButtonStyle())
+            .disabled(busy)
+            HStack {
+                Capsule().fill(Color.love.opacity(0.2)).frame(height: 2)
+                Text("или по почте").font(.footnote.weight(.heavy)).foregroundStyle(.secondary).fixedSize()
+                Capsule().fill(Color.love.opacity(0.2)).frame(height: 2)
             }
         }
         VStack(spacing: 14) {
