@@ -180,7 +180,7 @@ struct TogetherAccountView: View {
                             .disabled(busy)
                     }
                 } else {
-                    Button("Готово") { dismiss() }.disabled(busy)
+                    ToolbarItem(placement: .topBarTrailing) { Button("Готово") { dismiss() }.disabled(busy) }
                 }
             }
             .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
