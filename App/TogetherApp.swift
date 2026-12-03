@@ -507,7 +507,16 @@ struct PairView: View {
                             } else {
                                 Label("Синхронизировано", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
                             }
-                            Button { Task { await store.sync() } } label: { Text("Синхронизировать сейчас").wideButton() }
+                            if let status = Store.defaults.string(forKey: PairSpace.statusKey) {
+                                Text(verbatim: status).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            }
+                            Button {
+                                Task {
+                                    await store.sync()
+                                    _ = await PairSpace.syncProfiles()
+                                    store.cloudVersion += 1
+                                }
+                            } label: { Text("Синхронизировать сейчас").wideButton() }
                                 .buttonStyle(CuteButtonStyle())
                         }
                         .font(.subheadline.weight(.bold))

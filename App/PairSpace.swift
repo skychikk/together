@@ -99,10 +99,29 @@ enum PairSpace {
                                        data: photo.isEmpty ? nil : photo, id: slot("profile", in: pair), pair: pair)
             if sent != nil { d.set(stamp, forKey: sentKey) }
         }
-        guard let rows = try? await list("room", pair: pair), d.string(forKey: "pair") == pair else { return false }
+        let rows: [Item]
+        do { rows = try await list("room", pair: pair) } catch {
+            d.set("Нет связи с общим хранилищем: \(error.localizedDescription)", forKey: statusKey)
+            return false
+        }
+        guard d.string(forKey: "pair") == pair else { return false }
+        // Чужой профиль помечен как «мой» — значит, у второго телефона тот же код устройства
+        // (бывает после входа в чужой аккаунт). Заводим этому телефону новый код и всё отправляем заново.
+        let mySlot = slot("profile", in: pair)
+        if rows.contains(where: { $0.kind == "room_profile" && $0.mine && ($0.id != mySlot || (d.string(forKey: sentKey) == stamp && $0.title != name)) }) {
+            d.set(UUID().uuidString, forKey: "pairSpace.device")
+            for key in d.dictionaryRepresentation().keys where key.hasPrefix("pairSpace.\(pair).") { d.removeObject(forKey: key) }
+            d.set("Исправлен общий код устройства — профиль отправлен заново", forKey: statusKey)
+            return await syncProfiles()
+        }
         // Своего профиля на сервере нет (например, пару пересоздали) — отправим заново в следующий раз.
         if !rows.contains(where: { $0.kind == "room_profile" && $0.mine }) { d.removeObject(forKey: sentKey) }
-        guard let other = rows.first(where: { $0.kind == "room_profile" && !$0.mine }) else { return false }
+        let profiles = rows.filter { $0.kind == "room_profile" && !$0.mine }
+        guard let other = profiles.first(where: { $0.title != name }) ?? profiles.first else {
+            d.set("Профиль партнёра ещё не пришёл: на втором телефоне откройте приложение", forKey: statusKey)
+            return false
+        }
+        d.set("Профиль партнёра получен ✓", forKey: statusKey)
         var changed = d.string(forKey: "partner.name") != other.title
         d.set(other.title, forKey: "partner.name")
         if d.double(forKey: "partner.avatarMs") != Double(other.created_ms) {
@@ -118,6 +137,9 @@ enum PairSpace {
         }
         return changed
     }
+
+    /// Что вышло при последнем обмене профилями — показываем в окне «Пара».
+    static let statusKey = "pairSpace.profileStatus"
 
     static func slot(_ key: String, in pair: String) -> UUID {
         let storageKey = "pairSpace.\(pair).\(key)"
