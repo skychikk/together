@@ -3,8 +3,7 @@ import SwiftUI
 /// Игры по очереди из v19. Всё в pair_space, id игры лежит в body хода (detail пустой, чтобы не путать с ответами Games).
 /// Крестики-нолики: `play_xo` (новая игра, X — тот, кто создал), `play_xomove` (title = клетка 0…8).
 /// Викторина: `play_quiz` (title = вопрос, body = "верный\nвариант1\n…"), `play_quizans` (title = выбранный, body = id вопроса).
-/// Морской бой: `play_sea` (новая игра, первым стреляет создатель), `play_seaboard` (title = корабли "1,2,3;10,18;…"),
-/// `play_seashot` (title = клетка 0…63). Попадания считает каждый телефон сам по обоим полям.
+/// Морской бой — ниже, у `Sea` (v22) и `OldSea` (старые игры 8×8, только для счёта).
 enum TurnPlay {
     static var pair: String {
         get throws {
@@ -328,9 +327,9 @@ private struct NewQuizSheet: View {
     }
 }
 
-// MARK: - Морской бой
+// MARK: - Морской бой 8×8 (до v22) — только для счёта старых игр
 
-enum Sea {
+enum OldSea {
     static let side = 8
     static let fleet = [4, 3, 2, 2, 1]
 
@@ -341,41 +340,11 @@ enum Sea {
         init(ships: [[Int]]) { self.ships = ships }
         init?(_ text: String) {
             let ships = text.split(separator: ";").map { $0.split(separator: ",").compactMap { Int($0) } }
-            guard ships.map(\.count).sorted() == Sea.fleet.sorted(), Set(ships.flatMap { $0 }).count == Sea.fleet.reduce(0, +),
-                  ships.flatMap({ $0 }).allSatisfy({ (0..<Sea.side * Sea.side).contains($0) }) else { return nil }
+            guard ships.map(\.count).sorted() == OldSea.fleet.sorted(), Set(ships.flatMap { $0 }).count == OldSea.fleet.reduce(0, +),
+                  ships.flatMap({ $0 }).allSatisfy({ (0..<OldSea.side * OldSea.side).contains($0) }) else { return nil }
             self.ships = ships
         }
         var text: String { ships.map { $0.map(String.init).joined(separator: ",") }.joined(separator: ";") }
-    }
-
-    /// Случайная расстановка: корабли не касаются друг друга даже углами.
-    static func random() -> Board {
-        while true {
-            var taken = Set<Int>()
-            var ships: [[Int]] = []
-            for size in fleet {
-                var placed = false
-                for _ in 0..<200 {
-                    let across = Bool.random()
-                    let r = Int.random(in: 0..<(across ? side : side - size + 1))
-                    let c = Int.random(in: 0..<(across ? side - size + 1 : side))
-                    let ship = (0..<size).map { across ? r * side + c + $0 : (r + $0) * side + c }
-                    if ship.allSatisfy({ !taken.contains($0) }) {
-                        ships.append(ship)
-                        for cell in ship {
-                            let (cr, cc) = (cell / side, cell % side)
-                            for dr in -1...1 { for dc in -1...1 where (0..<side).contains(cr + dr) && (0..<side).contains(cc + dc) {
-                                taken.insert((cr + dr) * side + cc + dc)
-                            } }
-                        }
-                        placed = true
-                        break
-                    }
-                }
-                if !placed { break }
-            }
-            if ships.count == fleet.count { return Board(ships: ships) }
-        }
     }
 
     struct State {
@@ -416,29 +385,216 @@ enum Sea {
         }
         return s
     }
+}
 
-    static func sunk(_ cell: Int, _ board: Board?, _ shots: [Int: Bool]) -> Bool {
-        guard let ship = board?.ships.first(where: { $0.contains(cell) }) else { return false }
-        return ship.allSatisfy { shots[$0] == true }
+// MARK: - Морской бой (v22)
+
+/// Поле 10×10, флот 4, 3, 3, 2, 2, 2, 1, 1, 1, 1. Записи: `play_seax` (новая игра, body = classic/weapons,
+/// первым стреляет создатель), `play_seaxboard` (title = "корабли|мины", body = id игры),
+/// `play_seaxshot` (title = "s:клетка" выстрел, "r:" радар, "a:" налёт, "u:" подлодка; body = id игры).
+/// Счёт — старые игры 8×8 (`OldSea`) плюс новые; сброс счёта — раздел "sea" для обоих.
+enum Sea {
+    static let side = 10
+    static let fleet = [4, 3, 3, 2, 2, 2, 1, 1, 1, 1]
+    static let letters = Array("АБВГДЕЖЗИК")
+    static func label(_ i: Int) -> String { "\(letters[i % side])\(i / side + 1)" }
+
+    struct Board: Equatable {
+        var ships: [[Int]]
+        var mines: [Int] = []
+        var cells: Set<Int> { Set(ships.flatMap { $0 }) }
+
+        init(ships: [[Int]], mines: [Int] = []) { self.ships = ships; self.mines = mines }
+        init?(_ text: String) {
+            let parts = text.split(separator: "|", omittingEmptySubsequences: false)
+            let ships = (parts.first ?? "").split(separator: ";").map { $0.split(separator: ",").compactMap { Int($0) } }
+            let mines = parts.count > 1 ? parts[1].split(separator: ",").compactMap { Int($0) } : []
+            guard Sea.valid(ships), mines.count <= 2, mines.allSatisfy({ (0..<100).contains($0) }),
+                  Set(mines).isDisjoint(with: Set(ships.flatMap { $0 })) else { return nil }
+            self.ships = ships
+            self.mines = mines
+        }
+        var text: String {
+            ships.map { $0.map(String.init).joined(separator: ",") }.joined(separator: ";") + "|" + mines.map(String.init).joined(separator: ",")
+        }
+    }
+
+    /// Клетки вокруг корабля (и по углам), без самого корабля.
+    static func around(_ ship: [Int]) -> Set<Int> {
+        var out = Set<Int>()
+        for cell in ship {
+            let (r, c) = (cell / side, cell % side)
+            for dr in -1...1 { for dc in -1...1 where (0..<side).contains(r + dr) && (0..<side).contains(c + dc) {
+                out.insert((r + dr) * side + c + dc)
+            } }
+        }
+        return out.subtracting(ship)
+    }
+
+    /// Прямой корабль подряд внутри поля.
+    static func straight(_ ship: [Int]) -> Bool {
+        let s = ship.sorted()
+        guard let first = s.first, s.allSatisfy({ (0..<side * side).contains($0) }) else { return false }
+        if s.allSatisfy({ $0 / side == first / side }) { return zip(s, s.dropFirst()).allSatisfy { $1 == $0 + 1 } }
+        return zip(s, s.dropFirst()).allSatisfy { $1 == $0 + side }
+    }
+
+    /// Флот полный, корабли прямые и не касаются друг друга даже углами.
+    static func valid(_ ships: [[Int]]) -> Bool {
+        guard ships.map(\.count).sorted() == fleet.sorted(), ships.allSatisfy(straight) else { return false }
+        for (i, ship) in ships.enumerated() {
+            let zone = around(ship).union(ship)
+            for other in ships[(i + 1)...] where !zone.isDisjoint(with: other) { return false }
+        }
+        return true
+    }
+
+    static func random(mines: Bool) -> Board {
+        while true {
+            var ships: [[Int]] = []
+            for size in fleet {
+                let options = (0..<200).lazy.map { _ -> [Int] in
+                    let across = Bool.random()
+                    let r = Int.random(in: 0..<(across ? side : side - size + 1))
+                    let c = Int.random(in: 0..<(across ? side - size + 1 : side))
+                    return (0..<size).map { across ? r * side + c + $0 : (r + $0) * side + c }
+                }
+                guard let ship = options.first(where: { valid(ships + [$0], partial: true) }) else { break }
+                ships.append(ship)
+            }
+            guard ships.count == fleet.count else { continue }
+            let water = Array(Set(0..<side * side).subtracting(ships.flatMap { $0 })).shuffled()
+            return Board(ships: ships, mines: mines ? Array(water.prefix(2)) : [])
+        }
+    }
+
+    /// Проверка без требования полного флота — для расстановки по одному.
+    static func valid(_ ships: [[Int]], partial: Bool) -> Bool {
+        guard ships.allSatisfy(straight) else { return false }
+        for (i, ship) in ships.enumerated() {
+            let zone = around(ship).union(ship)
+            for other in ships[(i + 1)...] where !zone.isDisjoint(with: other) { return false }
+        }
+        return true
+    }
+
+    enum Mark { case miss, hit, mine, auto }
+
+    struct State {
+        var weapons = false
+        var boards: [Board?] = [nil, nil]          // 0 — моё, 1 — партнёра
+        var fire: [[Int: Mark]] = [[:], [:]]       // fire[p] — выстрелы игрока p по чужому полю
+        var hidden: [Set<Int>] = [[], []]          // выстрелы подлодкой — сопернику не видны до конца
+        var radar: [[(cell: Int, found: Bool)]] = [[], []]
+        var spotted: [Set<Int>] = [[], []]         // чужие клетки кораблей, раскрытые миной
+        var used: [Set<String>] = [[], []]
+        var turn = 0
+        var won: Int?
+        var over: Bool { won != nil }
+        var ready: Bool { boards[0] != nil && boards[1] != nil }
+        var myTurn: Bool { ready && !over && turn == 0 }
+
+        func sunk(_ cell: Int, by p: Int) -> Bool {
+            guard let ship = boards[1 - p]?.ships.first(where: { $0.contains(cell) }) else { return false }
+            return ship.allSatisfy { fire[p][$0] == .hit }
+        }
+        func shipsLeft(of p: Int) -> Int {
+            boards[p]?.ships.filter { !$0.allSatisfy { fire[1 - p][$0] == .hit } }.count ?? fleet.count
+        }
+    }
+
+    /// Повтор всех ходов. Ход не в свою очередь, повторный выстрел или оружие второй раз — пропускаем.
+    static func state(_ game: PairSpace.Item, _ rows: [PairSpace.Item]) -> State {
+        var s = State()
+        s.weapons = game.body == "weapons"
+        let boards = TurnPlay.moves("play_seaxboard", of: game, in: rows)
+        s.boards[0] = boards.last(where: { $0.mine }).flatMap { Board($0.title) }
+        s.boards[1] = boards.last(where: { !$0.mine }).flatMap { Board($0.title) }
+        s.turn = game.mine ? 0 : 1
+        guard let b0 = s.boards[0], let b1 = s.boards[1] else { return s }
+        let all = [b0, b1]
+        for shot in TurnPlay.moves("play_seaxshot", of: game, in: rows) {
+            let p = shot.mine ? 0 : 1, q = 1 - p
+            let parts = shot.title.split(separator: ":").map(String.init)
+            guard !s.over, p == s.turn, parts.count == 2, let cell = Int(parts[1]), (0..<side * side).contains(cell) else { continue }
+            let kind = parts[0]
+            guard ["s", "r", "a", "u"].contains(kind), kind == "s" || (s.weapons && !s.used[p].contains(kind)) else { continue }
+            let target = all[q]
+            if kind == "r" {
+                let (r, c) = (cell / side, cell % side)
+                let area = (-1...1).flatMap { dr in (-1...1).compactMap { dc in
+                    (0..<side).contains(r + dr) && (0..<side).contains(c + dc) ? (r + dr) * side + c + dc : nil } }
+                s.radar[p].append((cell, !target.cells.isDisjoint(with: area)))
+                s.used[p].insert(kind)
+                s.turn = q
+                continue
+            }
+            var cells = [cell]
+            if kind == "a" {  // налёт: 3 клетки в ряд по горизонтали, сдвинуты внутрь поля
+                let start = min(max(cell % side - 1, 0), side - 3) + cell / side * side
+                cells = [start, start + 1, start + 2]
+            }
+            cells = cells.filter { s.fire[p][$0] == nil || s.fire[p][$0] == .auto }
+            guard !cells.isEmpty else { continue }
+            var hit = false, mine = false
+            for c in cells {
+                if target.cells.contains(c) {
+                    s.fire[p][c] = .hit
+                    hit = true
+                    if let ship = target.ships.first(where: { $0.contains(c) }), ship.allSatisfy({ s.fire[p][$0] == .hit }) {
+                        for n in around(ship) where s.fire[p][n] == nil { s.fire[p][n] = .auto }
+                    }
+                } else if target.mines.contains(c) {
+                    s.fire[p][c] = .mine
+                    mine = true
+                } else {
+                    s.fire[p][c] = .miss
+                }
+                if kind == "u" { s.hidden[p].insert(c) }
+            }
+            if mine {  // мина раскрывает сопернику одну клетку корабля стрелявшего — одинаково на обоих телефонах
+                let open = all[p].cells.subtracting(s.spotted[q]).filter { s.fire[q][$0] != .hit }.sorted()
+                if !open.isEmpty {
+                    let seed = shot.id.uuidString.unicodeScalars.reduce(0) { $0 &+ Int($1.value) }
+                    s.spotted[q].insert(open[seed % open.count])
+                }
+            }
+            if kind != "s" { s.used[p].insert(kind) }
+            if target.cells.allSatisfy({ s.fire[p][$0] == .hit }) { s.won = p }
+            if !hit { s.turn = q }
+        }
+        return s
+    }
+
+    static func checkRules() {
+        let b = random(mines: true)
+        assert(valid(b.ships) && b.mines.count == 2 && Board(b.text) == b)
+        assert(!valid([[0, 1, 2, 3]]) && !valid([[0], [11]], partial: true))  // неполный флот, касание углом
+        assert(straight([5, 6, 7]) && !straight([8, 9, 10]) && straight([3, 13, 23]))
     }
 }
 
 struct SeaBattleGame: View {
     @State private var rows: [PairSpace.Item] = []
     @State private var error: String?
-    @State private var draft = Sea.random()
+    @State private var draft: Sea.Board?
+    @State private var weapon = "s"
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         TurnScreen(title: "Морской бой ⚓", rows: $rows, error: $error) {
-            GameHeader(title: "Морской бой", subtitle: "Корабли 4, 3, 2, 2 и 1. Попал — стреляй ещё", icon: "scope")
-            let games = TurnPlay.games("play_sea", in: rows)
+            GameHeader(title: "Морской бой", subtitle: "Поле 10×10. Попал — стреляй ещё", icon: "scope")
+            let cut = Games.cutoff("sea", rows)
+            let old = rows.filter { $0.kind == "play_sea" && $0.created_ms > cut }.map { OldSea.state($0, rows) }
+            let games = rows.filter { $0.kind == "play_seax" && $0.created_ms > cut }
             let results = games.map { Sea.state($0, rows) }
-            score(results.filter(\.iWon).count, results.filter(\.theyWon).count)
-            if let game = TurnPlay.latest("play_sea", in: rows) {
+            score(old.filter(\.iWon).count + results.filter { $0.won == 0 }.count,
+                  old.filter(\.theyWon).count + results.filter { $0.won == 1 }.count)
+            if let game = games.max(by: { $0.created_ms < $1.created_ms }) {
                 let s = Sea.state(game, rows)
-                if s.mine == nil {
-                    placement(game)
-                } else if s.theirs == nil {
+                if s.boards[0] == nil {
+                    placement(game, weapons: s.weapons)
+                } else if s.boards[1] == nil {
                     Text(verbatim: "Ждём, пока \(Thoughts.pronoun) расставит корабли…")
                         .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).card()
                     myField(s)
@@ -446,75 +602,281 @@ struct SeaBattleGame: View {
                     battle(game, s)
                 }
             } else {
-                EmptyState(icon: "water.waves", text: "Нажми «Новая игра», расставь корабли и жди партнёра.")
+                EmptyState(icon: "water.waves", text: "Выбери режим, расставь корабли и жди партнёра. Кто начал — стреляет первым.")
                 newGame
             }
             ResetButton(section: "sea", label: "Сбросить счёт") { Task { if let fresh = await TurnPlay.rows() { rows = fresh } } }
         }
+        .task { Sea.checkRules() }
     }
 
     private var newGame: some View {
-        Button { act($rows, $error) { try await TurnPlay.send("play_sea") } } label: {
-            Label("Новая игра", systemImage: "plus").wideButton()
+        VStack(spacing: 10) {
+            Text("Новая игра").font(.headline)
+            ChoiceRow {
+                Button { start("classic") } label: { Label("Классика", systemImage: "scope").wideButton() }
+                    .buttonStyle(CuteButtonStyle(filled: true))
+                Button { start("weapons") } label: { Label("С оружием", systemImage: "bolt.fill").wideButton() }
+                    .buttonStyle(CuteButtonStyle(filled: true))
+            }
+            Text("С оружием: 💣 2 мины на своём поле, по разу 📡 радар 3×3, ✈️ налёт на 3 клетки и 🌊 тихий выстрел подлодкой.")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
-        .buttonStyle(CuteButtonStyle(filled: true))
+        .frame(maxWidth: .infinity)
+        .card()
     }
 
-    private func placement(_ game: PairSpace.Item) -> some View {
-        VStack(spacing: 12) {
+    private func start(_ mode: String) {
+        draft = nil
+        act($rows, $error) { try await TurnPlay.send("play_seax", body: mode) }
+    }
+
+    // MARK: расстановка
+
+    private func placement(_ game: PairSpace.Item, weapons: Bool) -> some View {
+        // Черновик от прошлой игры другого режима не годится: в «Классике» мин нет.
+        let board = draft.flatMap { $0.mines.isEmpty != weapons ? $0 : nil } ?? Sea.random(mines: weapons)
+        return VStack(spacing: 12) {
             Text("Расставь корабли").font(.headline)
-            CellGrid(side: Sea.side, cell: { i in ("", draft.cells.contains(i) ? Color.love.opacity(0.7) : Color.cardFill) })
+            Text("Тяни корабль пальцем, нажми — повернётся. Корабли не должны касаться.")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            PlacementGrid(board: Binding(get: { board }, set: { draft = $0 }))
             HStack(spacing: 10) {
-                Button { withAnimation { draft = Sea.random() } } label: { Label("Перемешать", systemImage: "shuffle").wideButton() }
-                    .buttonStyle(CuteButtonStyle())
+                Button { withAnimation(.snappy) { draft = Sea.random(mines: weapons) } } label: {
+                    Label("Случайно", systemImage: "shuffle").wideButton()
+                }
+                .buttonStyle(CuteButtonStyle())
                 Button {
-                    let board = draft
-                    act($rows, $error) { try await TurnPlay.send("play_seaboard", title: board.text, body: game.id.uuidString) }
+                    let ready = board
+                    act($rows, $error) { try await TurnPlay.send("play_seaxboard", title: ready.text, body: game.id.uuidString) }
                 } label: { Text("Готово").wideButton() }
                 .buttonStyle(CuteButtonStyle(filled: true))
             }
         }
         .frame(maxWidth: .infinity)
         .card()
+        .onAppear { draft = board }
     }
 
+    // MARK: бой
+
     private func battle(_ game: PairSpace.Item, _ s: Sea.State) -> some View {
-        VStack(spacing: 14) {
-            let text = s.iWon ? "Ты победил(а)! 🎉" : s.theyWon ? "\(Thoughts.pronoun) победил(а) 😏"
-                : s.myTurn ? "Твой выстрел — жми на клетку" : "Стреляет \(Thoughts.pronoun)…"
-            verdict(true, yes: text, no: "")
+        let hits = s.fire.map { $0.values.filter { $0 == .hit }.count }
+        let misses = s.fire.map { $0.values.filter { $0 != .hit }.count }
+        return VStack(spacing: 14) {
+            let text = s.won == 0 ? "Ты победил(а)! 🎉" : s.won == 1 ? "\(Thoughts.pronoun) победил(а) 😏"
+                : s.myTurn ? "Твой ход — жми на клетку" : "Стреляет \(Thoughts.pronoun)…"
+            verdict(s.won != 1, yes: text, no: text)
+            HStack {
+                Text(verbatim: "Кораблей у тебя: \(s.shipsLeft(of: 0))")
+                Spacer()
+                Text(verbatim: "У \(Thoughts.pronoun): \(s.shipsLeft(of: 1))")
+            }
+            .font(.subheadline.weight(.bold))
+            .contentTransition(.numericText())
+            .animation(.snappy, value: s.shipsLeft(of: 1) + s.shipsLeft(of: 0))
+            if s.weapons && !s.over { weaponPicker(s) }
             VStack(spacing: 8) {
                 Text(verbatim: "Поле: \(Thoughts.pronoun)").font(.headline)
-                CellGrid(side: Sea.side, cell: { i in
-                    switch s.myShots[i] {
-                    case true?: return (Sea.sunk(i, s.theirs, s.myShots) ? "💥" : "🔥", Color.love.opacity(0.35))
-                    case false?: return ("•", Color.cardFill.opacity(0.5))
-                    case nil: return ("", Color.cardFill)
-                    }
-                }, tap: s.myTurn && !s.over ? { (i: Int) in
-                    guard s.myShots[i] == nil else { return }
-                    act($rows, $error) { try await TurnPlay.send("play_seashot", title: "\(i)", body: game.id.uuidString) }
-                } : nil)
+                SeaGrid(look: { i in enemyCell(i, s) }, tap: s.myTurn ? { i in shoot(i, game, s) } : nil)
             }
             .card()
             myField(s)
             if s.over { newGame }
+        }
+        .sensoryFeedback(.impact(weight: .heavy), trigger: hits)
+        .sensoryFeedback(.impact(weight: .light), trigger: misses)
+        .sensoryFeedback(.success, trigger: s.won == 0)
+    }
+
+    private func weaponPicker(_ s: Sea.State) -> some View {
+        let items = [("s", "🎯", "Выстрел"), ("r", "📡", "Радар"), ("a", "✈️", "Налёт"), ("u", "🌊", "Подлодка")]
+        return LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
+            ForEach(items, id: \.0) { item in
+                let spent = item.0 != "s" && s.used[0].contains(item.0)
+                Button { weapon = item.0 } label: {
+                    VStack(spacing: 2) {
+                        Text(item.1).font(.title3)
+                        Text(item.2).font(.system(size: 11, weight: .semibold, design: .rounded)).lineLimit(1).minimumScaleFactor(0.8)
+                    }
+                    .frame(maxWidth: .infinity, minHeight: 52)
+                }
+                .buttonStyle(CuteButtonStyle(filled: weapon == item.0, compact: true))
+                .disabled(spent)
+                .opacity(spent ? 0.4 : 1)
+                .accessibilityLabel(item.2 + (spent ? ", использовано" : ""))
+            }
+        }
+        .sensoryFeedback(.selection, trigger: weapon)
+        .onChange(of: s.used[0]) { _, used in if used.contains(weapon) { weapon = "s" } }
+    }
+
+    private func shoot(_ i: Int, _ game: PairSpace.Item, _ s: Sea.State) {
+        let kind = s.weapons && !s.used[0].contains(weapon) ? weapon : "s"
+        if kind == "s" || kind == "u" {
+            guard s.fire[0][i] == nil || s.fire[0][i] == .auto else { return }
+        }
+        weapon = "s"
+        act($rows, $error) { try await TurnPlay.send("play_seaxshot", title: "\(kind):\(i)", body: game.id.uuidString) }
+    }
+
+    private func enemyCell(_ i: Int, _ s: Sea.State) -> SeaGrid.Cell {
+        let scanned = s.radar[0].first { r in abs(r.cell / 10 - i / 10) <= 1 && abs(r.cell % 10 - i % 10) <= 1 }
+        let tint = scanned.map { $0.found ? Color.orange.opacity(0.3) : Color.blue.opacity(0.15) } ?? Color.cardFill
+        switch s.fire[0][i] {
+        case .hit?: return .init(text: s.sunk(i, by: 0) ? "💥" : "🔥", fill: Color.love.opacity(0.4), pop: true)
+        case .mine?: return .init(text: "💣", fill: Color.orange.opacity(0.35), pop: true)
+        case .miss?: return .init(text: "💧", fill: Color.blue.opacity(0.12), pop: true)
+        case .auto?: return .init(text: "·", fill: Color.cardFill.opacity(0.5))
+        case nil:
+            if s.spotted[0].contains(i) { return .init(text: "👁", fill: Color.love.opacity(0.2)) }
+            if s.over, s.boards[1]?.cells.contains(i) == true { return .init(text: "", fill: Color.love.opacity(0.25)) }
+            return .init(text: "", fill: tint)
         }
     }
 
     private func myField(_ s: Sea.State) -> some View {
         VStack(spacing: 8) {
             Text("Твоё поле").font(.headline)
-            CellGrid(side: Sea.side, cell: { i in
-                let ship = s.mine?.cells.contains(i) == true
-                switch s.theirShots[i] {
-                case true?: return ("🔥", Color.love.opacity(0.7))
-                case false?: return ("•", Color.cardFill.opacity(0.5))
-                case nil: return ("", ship ? Color.love.opacity(0.45) : Color.cardFill)
+            SeaGrid(look: { i in
+                let ship = s.boards[0]?.cells.contains(i) == true
+                let mine = s.boards[0]?.mines.contains(i) == true
+                let base = ship ? Color.love.opacity(0.45) : Color.cardFill
+                let shot = s.fire[1][i].flatMap { s.over || !s.hidden[1].contains(i) ? $0 : nil }
+                switch shot {
+                case .hit?: return .init(text: "🔥", fill: Color.love.opacity(0.75), pop: true)
+                case .mine?: return .init(text: "💥", fill: Color.orange.opacity(0.4), pop: true)
+                case .miss?: return .init(text: "💧", fill: Color.blue.opacity(0.12), pop: true)
+                default: return .init(text: mine ? "💣" : s.spotted[1].contains(i) ? "👁" : "", fill: base)
                 }
             })
-            .padding(.horizontal, 40)
+            if !s.spotted[1].isEmpty {
+                Text("👁 — эти клетки \(Thoughts.pronoun) узнал(а) из-за твоей мины").font(.caption2).foregroundStyle(.secondary)
+            }
         }
         .card()
+    }
+}
+
+/// Поле 10×10 с подписями А–К и 1–10. Новые отметки появляются с лёгким «хлопком».
+private struct SeaGrid: View {
+    struct Cell { var text: String; var fill: Color; var pop = false }
+    let look: (Int) -> Cell
+    var tap: ((Int) -> Void)?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    var body: some View {
+        Grid(horizontalSpacing: 2, verticalSpacing: 2) {
+            GridRow {
+                Color.clear.frame(width: 16, height: 14)
+                ForEach(0..<Sea.side, id: \.self) { c in
+                    Text(String(Sea.letters[c])).font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
+                }
+            }
+            ForEach(0..<Sea.side, id: \.self) { r in
+                GridRow {
+                    Text("\(r + 1)").font(.system(size: 10, weight: .bold, design: .rounded)).foregroundStyle(.secondary)
+                        .frame(width: 16)
+                    ForEach(0..<Sea.side, id: \.self) { c in
+                        let i = r * Sea.side + c
+                        let cell = look(i)
+                        Button { tap?(i) } label: {
+                            cell.fill
+                                .aspectRatio(1, contentMode: .fit)
+                                .overlay {
+                                    Text(verbatim: cell.text).font(.system(size: 14))
+                                        .id(cell.text)
+                                        .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity))
+                                }
+                                .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+                                .animation(.spring(duration: 0.3, bounce: 0.4), value: cell.text)
+                        }
+                        .buttonStyle(.plain)
+                        .disabled(tap == nil)
+                        .accessibilityLabel(Sea.label(i) + (cell.text.isEmpty ? "" : " " + cell.text))
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Расстановка: тянешь корабль — он переезжает, если не касается других; короткое нажатие — поворот.
+private struct PlacementGrid: View {
+    @Binding var board: Sea.Board
+    @State private var dragging: Int?      // номер корабля
+    @State private var preview: [Int]?
+    @State private var refused = 0
+
+    var body: some View {
+        GeometryReader { geo in
+            let size = geo.size.width / CGFloat(Sea.side)
+            ZStack(alignment: .topLeading) {
+                ForEach(0..<Sea.side * Sea.side, id: \.self) { i in
+                    let ship = board.cells.contains(i)
+                    let ghost = preview?.contains(i) == true
+                    let ok = preview.map(isFree) ?? true
+                    RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        .fill(ghost ? (ok ? Color.green.opacity(0.5) : Color.red.opacity(0.45))
+                              : ship ? Color.love.opacity(dragging.map { board.ships[$0].contains(i) } == true ? 0.3 : 0.7) : Color.cardFill)
+                        .overlay { if board.mines.contains(i) { Text("💣").font(.system(size: 13)) } }
+                        .frame(width: size - 2, height: size - 2)
+                        .position(x: (CGFloat(i % Sea.side) + 0.5) * size, y: (CGFloat(i / Sea.side) + 0.5) * size)
+                }
+            }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0)
+                .onChanged { g in
+                    let start = cell(at: g.startLocation, size)
+                    if dragging == nil { dragging = board.ships.firstIndex { $0.contains(start) } }
+                    guard let n = dragging else { return }
+                    preview = tapped(g) ? nil : shift(board.ships[n], from: start, to: cell(at: g.location, size))
+                }
+                .onEnded { g in
+                    defer { dragging = nil; preview = nil }
+                    guard let n = dragging else { return }
+                    let next = tapped(g) ? rotate(board.ships[n])
+                        : shift(board.ships[n], from: cell(at: g.startLocation, size), to: cell(at: g.location, size))
+                    if let next, isFree(next, except: n) {
+                        withAnimation(.snappy) { board.ships[n] = next }
+                    } else { refused += 1 }
+                })
+        }
+        .aspectRatio(1, contentMode: .fit)
+        .sensoryFeedback(.selection, trigger: board)
+        .sensoryFeedback(.error, trigger: refused)
+        .accessibilityElement()
+        .accessibilityLabel("Поле расстановки. Нажми «Случайно», чтобы расставить корабли автоматически.")
+    }
+
+    private func tapped(_ g: DragGesture.Value) -> Bool { abs(g.translation.width) + abs(g.translation.height) < 8 }
+
+    private func cell(at p: CGPoint, _ size: CGFloat) -> Int {
+        let c = min(max(Int(p.x / size), 0), Sea.side - 1), r = min(max(Int(p.y / size), 0), Sea.side - 1)
+        return r * Sea.side + c
+    }
+
+    /// Сдвиг корабля на разницу строк и столбцов; nil, если вылезает за поле.
+    private func shift(_ ship: [Int], from: Int, to: Int) -> [Int]? {
+        let dr = to / Sea.side - from / Sea.side, dc = to % Sea.side - from % Sea.side
+        let moved = ship.map { ($0 / Sea.side + dr, $0 % Sea.side + dc) }
+        guard moved.allSatisfy({ (0..<Sea.side).contains($0.0) && (0..<Sea.side).contains($0.1) }) else { return nil }
+        return moved.map { $0.0 * Sea.side + $0.1 }
+    }
+
+    /// Поворот вокруг первой клетки: горизонтальный становится вертикальным и наоборот.
+    private func rotate(_ ship: [Int]) -> [Int]? {
+        guard ship.count > 1, let head = ship.min() else { return nil }
+        let across = ship.allSatisfy { $0 / Sea.side == head / Sea.side }
+        let next = (0..<ship.count).map { across ? head + $0 * Sea.side : head + $0 }
+        return Sea.straight(next) && next.allSatisfy({ (0..<100).contains($0) }) ? next : nil
+    }
+
+    private func isFree(_ ship: [Int]) -> Bool { isFree(ship, except: dragging ?? -1) }
+
+    private func isFree(_ ship: [Int], except n: Int) -> Bool {
+        var ships = board.ships
+        if ships.indices.contains(n) { ships[n] = ship } else { return false }
+        return Sea.valid(ships) && Set(board.mines).isDisjoint(with: ship)
     }
 }
