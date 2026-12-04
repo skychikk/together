@@ -43,7 +43,7 @@ SwiftUI-приложение (iOS 17) + WidgetKit для пары (Влад и �
 6. Воспоминания и планы (вкладка «Память») — v14.
 
 ## Текущее состояние (2026-12-04)
-v21 (ветка `codex/together-v21`) = v20 + раздел «Наше» во вкладке «Память» (`App/OurThings.swift`, `OurHub`), по просьбе Влада «добавь это всё». SQL не нужен.
+v21 (ветка `codex/together-v21`, https://github.com/skychikk/together/actions/runs/47354128031, собрана, ждёт проверки) = v20 + раздел «Наше» во вкладке «Память» (`App/OurThings.swift`, `OurHub`), по просьбе Влада «добавь это всё». SQL не нужен.
 - Серия 🔥 (`Streak.days`: дни подряд, когда оба ответили на вопрос дня, через `Questions.load(now:)`, прошлые дни кэшируются `streak.<pair>.<день>`).
 - Капсула времени `memory_capsule` (visible_at = день открытия, сервер прячет до даты; фото через `.photoEditor`). Карта мест `memory_place` (detail = «широта,долгота», поиск `MKLocalSearch` или `LocationOnce`, точность ~1 км). Плейлист `memory_song` (detail = ссылка). Подарки `gift_wish` + тайное `gift_claim` (detail = id желания, автору не показывается). Челлендж 30 дней — ответы Games `challenge`, старт = круг `challenge`.
 v20 (ветка `codex/together-v20`, https://github.com/skychikk/together/actions/runs/47353115770) — собрана, игры v20, ждёт проверки.
