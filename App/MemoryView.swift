@@ -11,6 +11,7 @@ struct MemoryTab: View {
                 switch section {
                 case 1: MemoriesView()
                 case 2: PlansView()
+                case 3: OurHub()
                 default: CalendarView()
                 }
             }
@@ -19,6 +20,7 @@ struct MemoryTab: View {
                     Text("Календарь").tag(0)
                     Text("Воспоминания").tag(1)
                     Text("Планы").tag(2)
+                    Text("Наше").tag(3)
                 }
                 .pickerStyle(.segmented)
                 .padding(.horizontal, 16).padding(.vertical, 8)

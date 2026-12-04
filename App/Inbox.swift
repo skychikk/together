@@ -24,9 +24,10 @@ enum Inbox {
         async let dates = try? PairSpace.list("date", pair: pair)
         async let memory = try? PairSpace.list("memory", pair: pair)
         async let plan = try? PairSpace.list("plan", pair: pair)
+        async let gift = try? PairSpace.list("gift", pair: pair)
         async let answers = try? Questions.load()
         let (s, f, p, m, a) = await (signal ?? [], feel ?? [], play ?? [], memory ?? [], answers ?? [])
-        let (dt, pl) = await (dates ?? [], plan ?? [])
+        let (dt, pl, gf) = await (dates ?? [], plan ?? [], gift ?? [])
         guard d.string(forKey: "pair") == pair else { return [] }
 
         var events: [Event] = []
@@ -82,8 +83,18 @@ enum Inbox {
             let later = own.created_ms > item.created_ms ? own : item
             add(later, "sparkles", "Совпало: \(idea.title)", tab: 1)
         }
-        for item in m where !item.mine && item.kind == "memory_photo" {
-            add(item, "photo.stack.fill", item.title.isEmpty ? "Новое воспоминание" : "Воспоминание: \(item.title)", tab: 3)
+        for item in m where !item.mine {
+            switch item.kind {
+            case "memory_photo": add(item, "photo.stack.fill", item.title.isEmpty ? "Новое воспоминание" : "Воспоминание: \(item.title)", tab: 3)
+            case "memory_capsule": add(item, "hourglass", "Открылась капсула времени: «\(item.title)»", tab: 3)
+            case "memory_place": add(item, "mappin.circle.fill", "Новое место на карте: \(item.title)", tab: 3)
+            case "memory_song": add(item, "music.note", "Новая песня в плейлисте: \(item.title)", tab: 3)
+            default: break
+            }
+        }
+        // «Куплю» к своим желаниям не показываем — это сюрприз.
+        for item in gf where !item.mine && item.kind == "gift_wish" {
+            add(item, "gift.fill", "Новое желание в подарках: \(item.title)", tab: 3)
         }
         for item in pl where !item.mine && item.kind.hasPrefix("plan_") {
             add(item, "checklist", "Новый план: \(item.title)", tab: 3)
