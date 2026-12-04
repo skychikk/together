@@ -522,8 +522,10 @@ enum Sea {
             let target = all[q]
             if kind == "r" {
                 let (r, c) = (cell / side, cell % side)
-                let area = (-1...1).flatMap { dr in (-1...1).compactMap { dc in
-                    (0..<side).contains(r + dr) && (0..<side).contains(c + dc) ? (r + dr) * side + c + dc : nil } }
+                var area: [Int] = []
+                for dr in -1...1 { for dc in -1...1 where (0..<side).contains(r + dr) && (0..<side).contains(c + dc) {
+                    area.append((r + dr) * side + c + dc)
+                } }
                 s.radar[p].append((cell, !target.cells.isDisjoint(with: area)))
                 s.used[p].insert(kind)
                 s.turn = q
