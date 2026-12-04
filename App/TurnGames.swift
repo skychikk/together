@@ -24,8 +24,14 @@ enum TurnPlay {
         try await PairSpace.send(kind, title: title, body: body, pair: try pair)
     }
 
+    /// Игры раздела после последнего сброса (раздел — kind без «play_»).
+    static func games(_ kind: String, in rows: [PairSpace.Item]) -> [PairSpace.Item] {
+        let cut = Games.cutoff(String(kind.dropFirst(5)), rows)
+        return rows.filter { $0.kind == kind && $0.created_ms > cut }
+    }
+
     static func latest(_ kind: String, in rows: [PairSpace.Item]) -> PairSpace.Item? {
-        rows.filter { $0.kind == kind }.max { $0.created_ms < $1.created_ms }
+        games(kind, in: rows).max { $0.created_ms < $1.created_ms }
     }
 
     static func moves(_ kind: String, of game: PairSpace.Item, in rows: [PairSpace.Item]) -> [PairSpace.Item] {
@@ -48,6 +54,7 @@ private struct TurnScreen<Content: View>: View {
             }
             .padding()
         }
+        .background(FloatingHearts(count: 8).opacity(0.35).allowsHitTesting(false).ignoresSafeArea())
         .themed()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -143,7 +150,8 @@ struct TicTacToeGame: View {
 
     var body: some View {
         TurnScreen(title: "Крестики-нолики ❌⭕", rows: $rows, error: $error) {
-            let games = rows.filter { $0.kind == "play_xo" }
+            GameHeader(title: "Крестики-нолики", subtitle: "Ходите по очереди со своих телефонов", icon: "number")
+            let games = TurnPlay.games("play_xo", in: rows)
             let wins = games.map { g -> Bool? in XO.state(g, rows).winner.map { $0 == g.mine } }
             score(wins.filter { $0 == true }.count, wins.filter { $0 == false }.count)
             if let game = TurnPlay.latest("play_xo", in: rows) {
@@ -166,10 +174,10 @@ struct TicTacToeGame: View {
                 .card()
                 if s.over { newGame }
             } else {
-                Text("Начни игру — ты будешь играть за ❌ и ходить первым(ой).")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).card()
+                EmptyState(icon: "number.square", text: "Начни игру — ты будешь играть за ❌ и ходить первым(ой).")
                 newGame
             }
+            ResetButton(section: "xo", label: "Сбросить счёт") { Task { if let fresh = await TurnPlay.rows() { rows = fresh } } }
         }
     }
 
@@ -197,7 +205,7 @@ enum Quiz {
     }
 
     static func questions(_ rows: [PairSpace.Item]) -> [Question] {
-        rows.filter { $0.kind == "play_quiz" }.sorted { $0.created_ms > $1.created_ms }.compactMap { item in
+        TurnPlay.games("play_quiz", in: rows).sorted { $0.created_ms > $1.created_ms }.compactMap { item in
             let lines = item.body.components(separatedBy: "\n")
             guard let correct = lines.first.flatMap { Int($0) }, lines.count >= 3 else { return nil }
             return Question(item: item, correct: correct, options: Array(lines.dropFirst()))
@@ -217,6 +225,7 @@ struct QuizGame: View {
 
     var body: some View {
         TurnScreen(title: "Викторина про нас 🧠", rows: $rows, error: $error) {
+            GameHeader(title: "Викторина про нас", subtitle: "Вопрос о себе и 4 варианта", icon: "brain.head.profile")
             let qs = Quiz.questions(rows)
             // Мои очки — верные ответы на вопросы партнёра, и наоборот.
             let mineRight = qs.filter { !$0.item.mine && Quiz.answer(to: $0, in: rows) == $0.correct }.count
@@ -225,10 +234,10 @@ struct QuizGame: View {
             Button { writing = true } label: { Label("Задать вопрос о себе", systemImage: "plus.bubble.fill").wideButton() }
                 .buttonStyle(CuteButtonStyle(filled: true))
             if qs.isEmpty {
-                Text("Придумай вопрос о себе и 4 варианта ответа. Партнёр выберет, а вы оба увидите, угадал(а) ли.")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).card()
+                EmptyState(icon: "questionmark.bubble", text: "Придумай вопрос о себе и 4 варианта ответа. Партнёр выберет, а вы оба увидите, угадал(а) ли.")
             }
             ForEach(qs, id: \.item.id) { q in card(q) }
+            ResetButton(section: "quiz", label: "Начать викторину заново") { Task { if let fresh = await TurnPlay.rows() { rows = fresh } } }
         }
         .sheet(isPresented: $writing, onDismiss: { Task { if let fresh = await TurnPlay.rows() { rows = fresh } } }) { NewQuizSheet() }
     }
@@ -422,7 +431,8 @@ struct SeaBattleGame: View {
 
     var body: some View {
         TurnScreen(title: "Морской бой ⚓", rows: $rows, error: $error) {
-            let games = rows.filter { $0.kind == "play_sea" }
+            GameHeader(title: "Морской бой", subtitle: "Корабли 4, 3, 2, 2 и 1. Попал — стреляй ещё", icon: "scope")
+            let games = TurnPlay.games("play_sea", in: rows)
             let results = games.map { Sea.state($0, rows) }
             score(results.filter(\.iWon).count, results.filter(\.theyWon).count)
             if let game = TurnPlay.latest("play_sea", in: rows) {
@@ -437,10 +447,10 @@ struct SeaBattleGame: View {
                     battle(game, s)
                 }
             } else {
-                Text("Поле 8×8, корабли: 4, 3, 2, 2 и 1 клетка. Попал — стреляешь ещё раз.")
-                    .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center).frame(maxWidth: .infinity).card()
+                EmptyState(icon: "water.waves", text: "Нажми «Новая игра», расставь корабли и жди партнёра.")
                 newGame
             }
+            ResetButton(section: "sea", label: "Сбросить счёт") { Task { if let fresh = await TurnPlay.rows() { rows = fresh } } }
         }
     }
 

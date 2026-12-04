@@ -70,7 +70,8 @@ enum AdultPlay {
     static func rolls() async -> [PairSpace.Item] {
         guard let pair = Store.defaults.string(forKey: "pair"),
               let rows = try? await PairSpace.list("play", pair: pair) else { return [] }
-        return rows.filter { $0.kind == "play_dice" }.sorted { $0.created_ms > $1.created_ms }
+        let cut = Games.cutoff("dice", rows)
+        return rows.filter { $0.kind == "play_dice" && $0.created_ms > cut }.sorted { $0.created_ms > $1.created_ms }
     }
 
     static func roll() async throws -> String {
@@ -81,11 +82,6 @@ enum AdultPlay {
         try await PairSpace.send("play_dice", title: text, pair: pair)
         return text
     }
-}
-
-private func adultOnly() -> some View {
-    Text("Эта игра откроется, когда вы оба подтвердите 18+ на вкладке «Игры».")
-        .font(.subheadline).multilineTextAlignment(.center).frame(maxWidth: .infinity).card()
 }
 
 // MARK: - Кубики страсти
@@ -101,8 +97,9 @@ struct DiceGame: View {
         ScrollView {
             VStack(spacing: 14) {
                 if !Games.adultUnlocked {
-                    adultOnly()
+                    AdultGate()
                 } else {
+                    GameHeader(title: "Кубики страсти", subtitle: "Действие + место. Делай, что выпало 😏", icon: "dice.fill")
                     VStack(spacing: 14) {
                         HStack(spacing: 12) {
                             die(face.0)
@@ -116,7 +113,9 @@ struct DiceGame: View {
                     }
                     .frame(maxWidth: .infinity)
                     .card()
-                    if !rows.isEmpty {
+                    if rows.isEmpty {
+                        EmptyState(icon: "dice", text: "Бросков пока нет. Брось первым(ой)!")
+                    } else {
                         VStack(alignment: .leading, spacing: 8) {
                             Text("Последние броски").font(.headline)
                             ForEach(rows.prefix(15)) { row in
@@ -131,6 +130,7 @@ struct DiceGame: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
                     }
+                    ResetButton(section: "dice", label: "Очистить историю") { Task { rows = await AdultPlay.rolls() } }
                 }
             }
             .padding()
@@ -188,10 +188,12 @@ struct WishMapGame: View {
         GameScreen(title: "Карта желаний 🗺️", version: $version) {
             let _ = version
             if !Games.adultUnlocked {
-                adultOnly()
+                AdultGate()
             } else {
+                GameHeader(title: "Карта желаний", subtitle: "Где тебе приятнее всего", icon: "map.fill",
+                           done: AdultPlay.zones.indices.filter { Games.mine[Games.key("zone", $0)] != nil }.count, total: AdultPlay.zones.count)
                 let both = AdultPlay.zones.indices.filter {
-                    let m = Games.mine["zone.\($0)"], p = Games.partner["zone.\($0)"]
+                    let m = Games.mine[Games.key("zone", $0)], p = Games.partner[Games.key("zone", $0)]
                     return (m == "love" || m == "try") && (p == "love" || p == "try")
                 }
                 if !both.isEmpty {
@@ -205,13 +207,14 @@ struct WishMapGame: View {
                 Text("Отметь, как тебе нравятся прикосновения к каждому месту. Партнёр увидит твои отметки.")
                     .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
                 ForEach(AdultPlay.zones.indices, id: \.self) { n in zone(n) }
+                ResetButton(section: "zone", label: "Сбросить все отметки") { version += 1 }
             }
         }
         .modifier(Sender(error: $error))
     }
 
     private func zone(_ n: Int) -> some View {
-        let key = "zone.\(n)"
+        let key = Games.key("zone", n)
         let mine = Games.mine[key]
         let partner = Games.partner[key].flatMap { p in AdultPlay.marks.first { $0.0 == p }?.1 }
         return VStack(alignment: .leading, spacing: 8) {
@@ -249,8 +252,9 @@ struct EveningTaskGame: View {
         GameScreen(title: "Задание на вечер 🔥", version: $version) {
             let _ = version
             if !Games.adultUnlocked {
-                adultOnly()
+                AdultGate()
             } else {
+                GameHeader(title: "Задание на вечер", subtitle: "Одно на двоих, каждый день новое", icon: "moon.haze.fill")
                 let task = AdultPlay.todayTask
                 let mine = Games.mine[task.key] == "done"
                 let partner = Games.partner[task.key] == "done"
