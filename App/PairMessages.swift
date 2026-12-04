@@ -77,7 +77,7 @@ struct PairMessages: View {
                     .card()
                     Text("Ваши послания").font(.title3.bold()).frame(maxWidth: .infinity, alignment: .leading)
                     if entries.isEmpty {
-                        Text("Здесь появятся ваши послания 💌").foregroundStyle(.secondary).frame(maxWidth: .infinity).card()
+                        EmptyState(icon: "envelope.open.fill", text: "Здесь появятся ваши послания 💌 Напиши первое!")
                     }
                     ForEach(entries) { entry in
                         VStack(alignment: .leading, spacing: 6) {

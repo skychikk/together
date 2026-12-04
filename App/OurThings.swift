@@ -84,7 +84,6 @@ struct OurHub: View {
             }
             .padding()
         }
-        .background(FloatingHearts(count: 8).opacity(0.35).allowsHitTesting(false).ignoresSafeArea())
         .themed()
         .task(id: store.pair) { streak = await Streak.days() }
         .refreshable { streak = await Streak.days() }
@@ -120,7 +119,6 @@ private struct OurScreen<Content: View>: View {
         ScrollView {
             VStack(spacing: 14) { content }.padding()
         }
-        .background(FloatingHearts(count: 8).opacity(0.35).allowsHitTesting(false).ignoresSafeArea())
         .themed()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

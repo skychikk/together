@@ -234,7 +234,6 @@ struct GameScreen<Content: View>: View {
         ScrollView {
             VStack(spacing: 14) { content }.padding()
         }
-        .background(FloatingHearts(count: 8).opacity(0.35).allowsHitTesting(false).ignoresSafeArea())
         .themed()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
@@ -265,13 +264,17 @@ func choice(_ title: String, picked: Bool, action: @escaping () -> Void) -> some
             .frame(maxWidth: .infinity, minHeight: 40, maxHeight: .infinity)
     }
     .buttonStyle(CuteButtonStyle(filled: picked))
+    .animation(.snappy(duration: 0.2), value: picked)
+    .sensoryFeedback(.selection, trigger: picked)
 }
 
 func verdict(_ match: Bool, yes: String, no: String) -> some View {
     Text(match ? yes : no)
         .font(.headline)
+        .multilineTextAlignment(.center)
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(Color.love.opacity(0.15), in: Capsule())
+        .modifier(RiseIn())
 }
 
 // MARK: - Кто из нас?
@@ -532,7 +535,6 @@ private struct TruthDareGame: View {
             }
             .padding()
         }
-        .background(FloatingHearts(count: 8).opacity(0.35).allowsHitTesting(false).ignoresSafeArea())
         .themed()
         .navigationTitle("Правда или действие")
         .navigationBarTitleDisplayMode(.inline)

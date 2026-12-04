@@ -92,15 +92,27 @@ enum PairSpace {
         if !changed { throw Cloud.Failure(errorDescription: "Запись уже удалена или доступна только автору.") }
     }
 
-    /// Обмен профилями: отправляет своё имя и аватарку (если поменялись) и забирает профиль партнёра.
-    /// Возвращает true, если профиль партнёра обновился.
-    @discardableResult
+    @MainActor private static var syncing = false
+
+    /// Обмен профилями: отправляет своё имя и аватарку (раз в день и при изменении) и забирает профиль партнёра.
+    /// Возвращает true, если профиль партнёра обновился. Два обмена сразу не идут: иначе они видят
+    /// половину чужих изменений и ложно решают, что код устройства общий.
+    @MainActor @discardableResult
     static func syncProfiles() async -> Bool {
+        guard !syncing else { return false }
+        syncing = true
+        let result = await exchangeProfiles()
+        syncing = false
+        return result
+    }
+
+    @MainActor
+    private static func exchangeProfiles() async -> Bool {
         let d = Store.defaults
         guard let pair = d.string(forKey: "pair"), UUID(uuidString: pair) != nil else { return false }
         let name = d.string(forKey: profileName) ?? ""
         let photo = d.data(forKey: avatar) ?? Data()
-        let stamp = SHA256.hash(data: Data((name + "|" + Store.role).utf8) + photo)
+        let stamp = SHA256.hash(data: Data((name + "|" + Store.role + "|" + Store.key(.now)).utf8) + photo)
             .map { String(format: "%02x", $0) }.joined()
         let sentKey = "pairSpace.\(pair).profileSent"
         if !name.isEmpty, d.string(forKey: sentKey) != stamp {
@@ -121,12 +133,21 @@ enum PairSpace {
             d.set(UUID().uuidString, forKey: "pairSpace.device")
             for key in d.dictionaryRepresentation().keys where key.hasPrefix("pairSpace.\(pair).") { d.removeObject(forKey: key) }
             d.set("Исправлен общий код устройства — профиль отправлен заново (\(Date.now.formatted(date: .abbreviated, time: .shortened)))", forKey: "pairSpace.lastFix")
-            return await syncProfiles()
+            return await exchangeProfiles()
         }
         // Своего профиля на сервере нет (например, пару пересоздали) — отправим заново в следующий раз.
-        if !rows.contains(where: { $0.kind == "room_profile" && $0.mine }) { d.removeObject(forKey: sentKey) }
-        let profiles = rows.filter { $0.kind == "room_profile" && !$0.mine }
-        guard let other = profiles.first(where: { $0.title != name }) ?? profiles.first else {
+        // Новый id тоже: старый мог остаться за прежним кодом устройства, и запись под ним не обновится.
+        if !rows.contains(where: { $0.kind == "room_profile" && $0.mine }) {
+            d.removeObject(forKey: sentKey)
+            d.removeObject(forKey: "pairSpace.\(pair).profile")
+        }
+        // Партнёр — профиль с другой ролью и другим именем, самый свежий. Сначала чужие записи,
+        // потом «мои» (на случай общего кода, пока он исправляется), чтобы имя не пропадало.
+        let all = rows.filter { $0.kind == "room_profile" && $0.title != name }.sorted { $0.created_ms > $1.created_ms }
+        let partnerRole = Thoughts.partnerRole
+        let other = all.first { !$0.mine && $0.body == partnerRole } ?? all.first { !$0.mine }
+            ?? all.first { $0.body == partnerRole && partnerRole != nil }
+        guard let other else {
             d.set("Профиль партнёра ещё не пришёл: на втором телефоне откройте приложение. Записей профилей: \(rows.filter { $0.kind == "room_profile" }.count), моих: \(rows.filter { $0.kind == "room_profile" && $0.mine }.count)", forKey: statusKey)
             return false
         }

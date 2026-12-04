@@ -2,14 +2,37 @@ import SwiftUI
 
 /// 18+ из v19: «Кубики страсти» (`play_dice`), «Карта желаний» (ответы `zone.<n>`), «Задание на вечер» (`task.<день>`).
 enum AdultPlay {
-    static let actions = [
-        "Поцелуй", "Укуси", "Оближи", "Погладь", "Подуй", "Сожми",
-        "Помассируй", "Оставь засос", "Проведи ногтями", "Пососи", "Шлёпни", "Пощекочи языком",
+    /// Действие → места, где оно имеет смысл. Ключи — порядок кубика.
+    static let pairs: KeyValuePairs<String, [String]> = [
+        "Поцелуй": ["Шея", "Ухо", "Губы", "Грудь", "Соски", "Живот", "Внутренняя сторона бедра", "Ягодицы", "Спина", "Поясница", "Ключицы", "Плечи", "Пальцы", "Место на выбор 😏"],
+        "Укуси": ["Шея", "Ухо", "Губы", "Плечи", "Ключицы", "Соски", "Ягодицы", "Внутренняя сторона бедра"],
+        "Оближи": ["Шея", "Ухо", "Губы", "Грудь", "Соски", "Живот", "Ключицы", "Пальцы", "Внутренняя сторона бедра", "Место на выбор 😏"],
+        "Погладь": ["Шея", "Губы", "Грудь", "Живот", "Спина", "Поясница", "Плечи", "Ягодицы", "Внутренняя сторона бедра", "Затылок", "Место на выбор 😏"],
+        "Подуй": ["Шея", "Ухо", "Живот", "Соски", "Спина", "Поясница", "Затылок", "Внутренняя сторона бедра"],
+        "Сожми": ["Ягодицы", "Грудь", "Внутренняя сторона бедра", "Пальцы", "Запястья", "Плечи"],
+        "Помассируй": ["Шея", "Плечи", "Спина", "Поясница", "Затылок", "Пальцы", "Ягодицы", "Внутренняя сторона бедра"],
+        "Оставь засос": ["Шея", "Ключицы", "Плечи", "Грудь", "Живот", "Ягодицы", "Внутренняя сторона бедра"],
+        "Проведи ногтями": ["Шея", "Затылок", "Плечи", "Спина", "Поясница", "Живот", "Внутренняя сторона бедра"],
+        "Пососи": ["Губы", "Ухо", "Пальцы", "Соски", "Место на выбор 😏"],
+        "Шлёпни": ["Ягодицы", "Внутренняя сторона бедра"],
+        "Пощекочи языком": ["Шея", "Ухо", "Ключицы", "Живот", "Поясница", "Соски", "Внутренняя сторона бедра", "Место на выбор 😏"],
     ]
-    static let places = [
-        "Шея", "Ухо", "Губы", "Грудь", "Живот", "Внутренняя сторона бедра",
-        "Ягодицы", "Спина", "Поясница", "Пальцы", "Соски", "Место на выбор 😏",
-    ]
+    /// Девушка бросает для парня — без этих мест (так попросил Влад).
+    static let notForBoy: Set<String> = ["Грудь", "Соски", "Ягодицы", "Внутренняя сторона бедра"]
+
+    static var actions: [String] { pairs.map(\.key) }
+    static var places: [String] { Array(Set(pairs.flatMap(\.value))).sorted() }
+
+    /// Что может выпасть у этого телефона: девушке — без «женских» мест, парню и без роли — всё.
+    static func options(role: String = Store.role) -> [(String, [String])] {
+        pairs.map { action, places in (action, role == "girl" ? places.filter { !notForBoy.contains($0) } : places) }
+            .filter { !$0.1.isEmpty }
+    }
+
+    static func checkDice() {
+        assert(options(role: "girl").allSatisfy { $0.1.allSatisfy { !notForBoy.contains($0) } })
+        assert(!options(role: "girl").contains { $0.0 == "Шлёпни" } && options(role: "boy").count == pairs.count)
+    }
 
     static let zones = [
         "Губы", "Шея", "Уши", "Грудь", "Соски", "Живот", "Спина", "Поясница",
@@ -78,7 +101,8 @@ enum AdultPlay {
         guard let pair = Store.defaults.string(forKey: "pair") else {
             throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».")
         }
-        let text = "\(actions.randomElement()!) · \(places.randomElement()!)"
+        let (action, places) = options().randomElement()!
+        let text = "\(action) · \(places.randomElement()!)"
         try await PairSpace.send("play_dice", title: text, pair: pair)
         return text
     }
@@ -139,6 +163,7 @@ struct DiceGame: View {
         .navigationTitle("Кубики страсти 🎲")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: store.pair) {
+            AdultPlay.checkDice()
             while !Task.isCancelled {
                 rows = await AdultPlay.rolls()
                 do { try await Task.sleep(for: .seconds(6)) } catch { break }

@@ -67,9 +67,7 @@ struct MemoriesView: View {
                         .card()
                     }
                     if items.isEmpty {
-                        Text("Здесь будет ваш общий альбом: фото, подписи и прошедшие свидания 📸")
-                            .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
-                            .frame(maxWidth: .infinity).card()
+                        EmptyState(icon: "photo.on.rectangle.angled", text: "Здесь будет ваш общий альбом: фото, подписи и прошедшие свидания 📸")
                     }
                     ForEach(items) { item in
                         MemoryCard(item: item, compact: false)
@@ -264,6 +262,10 @@ struct PlansView: View {
                 if !rows.isEmpty {
                     Text("\(rows.filter(\.checked).count) из \(rows.count)").font(.caption.weight(.bold)).foregroundStyle(.secondary)
                 }
+            }
+            if rows.isEmpty {
+                Label("Пока пусто — добавь первый пункт ниже", systemImage: "sparkles")
+                    .font(.subheadline).foregroundStyle(.secondary)
             }
             ForEach(rows) { item in
                 HStack(spacing: 10) {

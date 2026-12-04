@@ -22,7 +22,10 @@ struct GameHeader: View {
                 if total > 0 {
                     ProgressView(value: Double(min(done, total)), total: Double(total))
                         .tint(.white)
+                        .animation(.easeOut(duration: 0.4), value: done)
                     Text("Отвечено \(min(done, total)) из \(total)").font(.caption2.weight(.bold)).opacity(0.9)
+                        .contentTransition(.numericText(value: Double(done)))
+                        .animation(.snappy, value: done)
                 }
             }
             Spacer(minLength: 0)
@@ -189,6 +192,7 @@ struct RoundGame<Card: View>: View {
                     ForEach(found, id: \.self) { line in
                         Label { Text(verbatim: line).font(.subheadline) } icon: {
                             Image(systemName: "heart.fill").foregroundStyle(Color.love)
+                                .symbolEffect(.bounce, value: found.count)
                         }
                     }
                 }

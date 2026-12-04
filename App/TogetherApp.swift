@@ -166,6 +166,7 @@ struct CounterView: View {
                         CoupleHeader().padding(.top, 4)
                         counterCard
                         if store.pair != nil {
+                            TodayStrip()
                             thoughtButton
                             moodRow
                         } else {
@@ -299,18 +300,20 @@ struct CounterView: View {
     @ViewBuilder private var moodRow: some View {
         let _ = store.cloudVersion
         let mine = Moods.today(Store.role)
-        HStack(alignment: .top, spacing: 10) {
+        HStack(spacing: 10) {
             Button { pickMood = true } label: {
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text("моё настроение").font(.caption2.weight(.bold)).opacity(0.9)
                     Text(mine.map { "\($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать ✨")
                         .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
+                        .frame(height: 30, alignment: .center)
                 }
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
             .buttonStyle(CuteButtonStyle(filled: true))
             energyCard
         }
+        .fixedSize(horizontal: false, vertical: true)
         if let partner = Moods.today(Thoughts.partnerRole) {
             let energy = Feelings.energy("partner").map { " · энергия \($0)/5" } ?? ""
             Text("\(Thoughts.pronoun): \(partner.emoji) \(partner.text(for: Thoughts.partnerRole))\(energy)")
@@ -336,7 +339,7 @@ struct CounterView: View {
                     } label: {
                         Capsule().fill(level <= value ? Color.green : Color.secondary.opacity(0.2))
                             .frame(height: 12)
-                            .frame(maxWidth: .infinity, minHeight: 30)
+                            .frame(maxWidth: .infinity, minHeight: 30, maxHeight: 30)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
@@ -345,7 +348,7 @@ struct CounterView: View {
             }
         }
         .padding(.vertical, 10).padding(.horizontal, 12)
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
         .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
         .shadow(color: Color.love.opacity(0.18), radius: 8, y: 4)
     }
@@ -353,7 +356,7 @@ struct CounterView: View {
     @ViewBuilder private var thoughtButton: some View {
         VStack(spacing: 10) {
             Text("Пошли нежность 💌").font(.headline)
-            HStack(spacing: 8) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: Thoughts.kinds.count), spacing: 6) {
                 ForEach(Thoughts.kinds, id: \.id) { kind in
                     Button {
                         burst = kind.id
@@ -370,14 +373,16 @@ struct CounterView: View {
                             sending = false
                         }
                     } label: {
-                        VStack(spacing: 2) {
+                        VStack(spacing: 4) {
                             Text(kind.emoji).font(.title2)
-                            Text(sent == kind.id ? "Готово 💕" : kind.button)
-                                .font(.caption2).lineLimit(1).minimumScaleFactor(0.6)
+                            Text(sent == kind.id ? "💕" : kind.button)
+                                .font(.system(size: 11, weight: .semibold, design: .rounded))
+                                .lineLimit(1).minimumScaleFactor(0.85)
                         }
-                        .frame(maxWidth: .infinity)
+                        .frame(maxWidth: .infinity, minHeight: 58)
                     }
-                    .buttonStyle(CuteButtonStyle())
+                    .buttonStyle(CuteButtonStyle(compact: true))
+                    .accessibilityLabel(kind.button)
                     .overlay { if burst == kind.id { EmojiBurst(emoji: kind.emoji).id(burstID) } }
                 }
             }
@@ -952,5 +957,41 @@ struct PairAvatar: View {
         .frame(width: size, height: size)
         .clipShape(Circle())
         .accessibilityHidden(true)
+    }
+}
+
+/// Полоса «Сегодня» на главном: серия, до встречи, вопрос дня — чтобы главный экран не был пустым и вёл дальше.
+private struct TodayStrip: View {
+    @EnvironmentObject var store: Store
+    @State private var streak: Int?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Label("Сегодня", systemImage: "sun.max.fill").font(.headline).foregroundStyle(Color.love)
+            HStack(spacing: 8) {
+                chip("flame.fill", streak.map { "\($0) \(Together.word($0, "день", "дня", "дней"))" } ?? "…", "серия") { store.openTab = 3 }
+                chip("airplane", Feelings.meetingText() ?? "—", "до встречи") { store.openTab = 1 }
+                chip("questionmark.bubble.fill", "ответить", "вопрос дня") { store.openTab = 1 }
+            }
+            .fixedSize(horizontal: false, vertical: true)
+            Text(Questions.today()).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .multilineTextAlignment(.leading)
+        .card()
+        .task(id: store.pair) { streak = await Streak.days() }
+    }
+
+    private func chip(_ icon: String, _ value: String, _ caption: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: icon).font(.title3).foregroundStyle(Color.love)
+                Text(verbatim: value).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
+                Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .buttonStyle(CuteButtonStyle(compact: true))
     }
 }

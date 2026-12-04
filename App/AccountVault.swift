@@ -28,14 +28,18 @@ struct TogetherAccountProfile: Codable, Equatable {
 
     func apply() {
         let prefs = Store.defaults
+        let samePair = prefs.string(forKey: "pair") == pair
         prefs.set(name, forKey: PairSpace.profileName)
         prefs.set(avatar, forKey: PairSpace.avatar)
         prefs.set(pair, forKey: "pair")
         prefs.set(role, forKey: "role")
         prefs.set(start, forKey: "start")
-        prefs.set(device, forKey: "pairSpace.device")
-        for key in ["importantDates", "partnerThought", "partnerThoughtKind", "thought.seen",
-                    "partner.name", "partner.avatar", "partner.avatarMs"] { prefs.removeObject(forKey: key) }
+        // Код устройства у телефона один навсегда: при входе и выходе не меняем, иначе сервер перестаёт
+        // узнавать свои записи (профиль, ответы), а у партнёра всплывает «Ждём».
+        if prefs.string(forKey: "pairSpace.device") == nil { prefs.set(device, forKey: "pairSpace.device") }
+        var forget = ["importantDates", "partnerThought", "partnerThoughtKind", "thought.seen"]
+        if !samePair { forget += ["partner.name", "partner.avatar", "partner.avatarMs"] }  // та же пара — партнёр тот же
+        for key in forget { prefs.removeObject(forKey: key) }
         for kind in ["mood", "moodAt", "note", "noteAt"] {
             for role in ["boy", "girl"] { prefs.removeObject(forKey: kind + "-" + role) }
         }

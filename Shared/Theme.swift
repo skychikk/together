@@ -71,7 +71,48 @@ extension View {
     /// Мягкий фон темы вместо серого фона списков.
     func themed() -> some View {
         scrollContentBackground(.hidden)
+            .background(LivingBackdrop().ignoresSafeArea())
             .background(Theme.current.soft.ignoresSafeArea())
             .background(LinearGradient(colors: [.pageTop, .pageBottom], startPoint: .top, endPoint: .bottom).ignoresSafeArea())
+    }
+}
+
+/// Живой фон экранов: большие мягкие пятна цветов темы медленно плывут, редкие сердечки всплывают.
+/// С «Уменьшением движения» всё стоит на месте. Радиальные градиенты вместо размытия — дёшево для батареи.
+struct LivingBackdrop: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var scheme
+
+    var body: some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { timeline in
+            Canvas { context, size in
+                let t = timeline.date.timeIntervalSinceReferenceDate
+                let theme = Theme.current
+                let glow = scheme == .dark ? 0.28 : 0.20
+                let blobs: [(Color, CGFloat, CGFloat, CGFloat)] = [
+                    (theme.accent, 0.15, 0.12, 0.95), (theme.second, 0.9, 0.38, 0.8), (theme.accent, 0.35, 0.85, 1.05),
+                ]
+                for (i, blob) in blobs.enumerated() {
+                    let r = max(size.width, size.height) * 0.42 * blob.3
+                    let x = size.width * blob.1 + CGFloat(sin(t * 0.08 + Double(i) * 2.1)) * size.width * 0.12
+                    let y = size.height * blob.2 + CGFloat(cos(t * 0.06 + Double(i) * 1.3)) * size.height * 0.07
+                    context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)),
+                                 with: .radialGradient(Gradient(colors: [blob.0.opacity(glow), blob.0.opacity(0)]),
+                                                       center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r))
+                }
+                let w = Double(size.width), h = Double(size.height)
+                guard w > 0, h > 0 else { return }
+                for i in 0..<7 {
+                    let seed = Double(i) * 1.73
+                    let y = h + 30 - (t * (10 + Double(i % 3) * 4) + seed * 233).truncatingRemainder(dividingBy: h + 60)
+                    let x = (seed * 113).truncatingRemainder(dividingBy: w) + sin(t * 0.5 + seed) * 14
+                    context.opacity = 0.08 + Double(i % 3) * 0.04
+                    context.draw(Text(Image(systemName: "heart.fill")).font(.system(size: 9 + Double(i % 4) * 5)).foregroundStyle(theme.accent),
+                                 at: CGPoint(x: x, y: y))
+                }
+            }
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

@@ -54,7 +54,6 @@ private struct TurnScreen<Content: View>: View {
             }
             .padding()
         }
-        .background(FloatingHearts(count: 8).opacity(0.35).allowsHitTesting(false).ignoresSafeArea())
         .themed()
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

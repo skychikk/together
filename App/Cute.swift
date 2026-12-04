@@ -3,28 +3,59 @@ import SwiftUI
 /// Кнопка-карточка: мягкий фон, тень в цвет темы, пружинит при нажатии.
 struct CuteButtonStyle: ButtonStyle {
     var filled = false
+    var compact = false  // узкие плитки в ряд: меньше боковой отступ, чтобы подписи помещались одинаково
 
     func makeBody(configuration: Configuration) -> some View {
         let pressed = configuration.isPressed
         configuration.label
-            .padding(.vertical, 10).padding(.horizontal, 12)
+            .padding(.vertical, 10).padding(.horizontal, compact ? 4 : 12)
             .foregroundStyle(filled ? Color.white : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(filled ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.cardFill))
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Highlight.edge, lineWidth: 1))
                     .shadow(color: Color.love.opacity(pressed ? 0.12 : 0.25), radius: pressed ? 3 : 9, y: pressed ? 1 : 4)
             }
-            .scaleEffect(pressed ? 0.92 : 1)
-            .animation(.spring(response: 0.3, dampingFraction: 0.55), value: pressed)
+            .scaleEffect(pressed ? 0.96 : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.15), value: pressed)
     }
 }
 
 extension View {
     /// Белая карточка с мягкой тенью.
+    /// Объёмная карточка: светлый блик сверху, двойная мягкая тень, плавное появление.
     func card() -> some View {
         padding()
-            .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-            .shadow(color: Color.love.opacity(0.15), radius: 10, y: 4)
+            .background {
+                RoundedRectangle(cornerRadius: 22, style: .continuous)
+                    .fill(Color.cardFill)
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Highlight.edge, lineWidth: 1))
+                    .shadow(color: Color.love.opacity(0.10), radius: 2, y: 1)
+                    .shadow(color: Color.love.opacity(0.16), radius: 14, y: 6)
+            }
+            .modifier(RiseIn())
+    }
+}
+
+/// Тонкий блик по верхнему краю — карточки и кнопки выглядят объёмными.
+enum Highlight {
+    static let edge = LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0)], startPoint: .top, endPoint: .center)
+}
+
+/// Плавное появление: проявляется и чуть поднимается, с небольшой случайной задержкой (лёгкая «волна» по экрану).
+/// С «Уменьшением движения» — только проявление.
+struct RiseIn: ViewModifier {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var shown = false
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(shown ? 1 : 0)
+            .offset(y: shown || reduceMotion ? 0 : 8)
+            .onAppear {
+                guard !shown else { return }
+                withAnimation(.easeOut(duration: 0.3).delay(.random(in: 0...0.08))) { shown = true }
+            }
     }
 }
 
