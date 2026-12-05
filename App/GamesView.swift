@@ -350,7 +350,8 @@ private struct AdultRoomCard: View {
             .foregroundStyle(.white)
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Room.backdrop, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(Room.backdrop)
+            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
             .shadow(color: Room.bottom.opacity(0.4), radius: 14, y: 6)
         }
         .buttonStyle(.plain)
