@@ -8,8 +8,24 @@ struct Theme: Identifiable, Equatable {
     let accent: Color
     let second: Color
     let dark: Bool
+    /// Свой набор цветов градиента (радужная); иначе — accent → second.
+    var colors: [Color]? = nil
 
     static let key = "theme"
+    /// Светлая/тёмная: "system" — как на iPhone, "light", "dark". Тема «Ночная» всегда тёмная.
+    static let appearanceKey = "appearance"
+
+    static var scheme: ColorScheme? {
+        if current.dark { return .dark }
+        switch Store.defaults.string(forKey: appearanceKey) {
+        case "light": return .light
+        case "dark": return .dark
+        default: return nil
+        }
+    }
+
+    /// Чем закрыть клавиатуру — задаёт приложение (в виджете клавиатуры нет).
+    static var hideKeyboard: (() -> Void)?
 
     static let all = [
         Theme(id: "rose", name: "Розовая", emoji: "🌸", accent: Color(red: 1.0, green: 0.37, blue: 0.56),
@@ -24,12 +40,23 @@ struct Theme: Identifiable, Equatable {
               second: Color(red: 0.62, green: 0.48, blue: 0.97), dark: false),
         Theme(id: "night", name: "Ночная", emoji: "🌙", accent: Color(red: 0.98, green: 0.5, blue: 0.75),
               second: Color(red: 0.3, green: 0.22, blue: 0.6), dark: true),
+        Theme(id: "rainbow", name: "Радужная", emoji: "🌈", accent: Color(red: 0.93, green: 0.3, blue: 0.55),
+              second: Color(red: 0.58, green: 0.36, blue: 0.92), dark: false,
+              colors: [Color(red: 0.94, green: 0.3, blue: 0.36), Color(red: 0.97, green: 0.56, blue: 0.22),
+                       Color(red: 0.93, green: 0.74, blue: 0.16), Color(red: 0.27, green: 0.74, blue: 0.45),
+                       Color(red: 0.26, green: 0.56, blue: 0.95), Color(red: 0.58, green: 0.36, blue: 0.92)]),
+        Theme(id: "cherry", name: "Вишнёвая", emoji: "🍒", accent: Color(red: 0.86, green: 0.16, blue: 0.32),
+              second: Color(red: 0.98, green: 0.45, blue: 0.5), dark: false),
+        Theme(id: "sunset", name: "Закат", emoji: "🌅", accent: Color(red: 0.98, green: 0.45, blue: 0.3),
+              second: Color(red: 0.72, green: 0.3, blue: 0.75), dark: false),
+        Theme(id: "ocean", name: "Океан", emoji: "🌊", accent: Color(red: 0.1, green: 0.6, blue: 0.75),
+              second: Color(red: 0.16, green: 0.3, blue: 0.7), dark: false),
     ]
 
     static var current: Theme { all.first { $0.id == Store.defaults.string(forKey: key) } ?? all[0] }
 
     var gradient: LinearGradient {
-        LinearGradient(colors: [accent, second], startPoint: .topLeading, endPoint: .bottomTrailing)
+        LinearGradient(colors: colors ?? [accent, second], startPoint: .topLeading, endPoint: .bottomTrailing)
     }
     /// Нежный фон экранов.
     var soft: LinearGradient {
@@ -71,6 +98,13 @@ extension View {
     /// Мягкий фон темы вместо серого фона списков.
     func themed() -> some View {
         scrollContentBackground(.hidden)
+            .scrollDismissesKeyboard(.interactively)  // смахни список вниз — клавиатура спрячется
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Готово") { Theme.hideKeyboard?() }.fontWeight(.semibold)
+                }
+            }
             .background(LivingBackdrop().ignoresSafeArea())
             .background(Theme.current.soft.ignoresSafeArea())
             .background(LinearGradient(colors: [.pageTop, .pageBottom], startPoint: .top, endPoint: .bottom).ignoresSafeArea())

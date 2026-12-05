@@ -5,6 +5,11 @@ import PhotosUI
 struct TogetherApp: App {
     @StateObject private var account = TogetherAccount()
     @State private var splash = true
+    @AppStorage(Theme.appearanceKey, store: Store.defaults) private var appearance = "system"
+
+    init() {
+        Theme.hideKeyboard = { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
+    }
     @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
@@ -14,7 +19,7 @@ struct TogetherApp: App {
                     TogetherHome().id(account.scope).transition(.opacity)
                 } else {
                     WelcomeView().fontDesign(.rounded).tint(.love)
-                        .preferredColorScheme(Theme.current.dark ? .dark : nil)
+                        .preferredColorScheme(Theme.scheme)
                         .transition(.opacity)
                 }
                 if splash {
@@ -44,6 +49,7 @@ private struct TogetherHome: View {
     @State private var widgetMessage: String?
     @State private var banner: String?
     @AppStorage(Theme.key, store: Store.defaults) private var themeID = "rose"
+    @AppStorage(Theme.appearanceKey, store: Store.defaults) private var appearance = "system"  // чтобы смена сразу перерисовала
     @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
@@ -58,7 +64,7 @@ private struct TogetherHome: View {
         }
         .id(themeID)  // новая тема — перерисовать все вкладки
         .fontDesign(.rounded)
-        .preferredColorScheme(Theme.current.dark ? .dark : nil)  // иначе как на iPhone: светлая или тёмная по макету
+        .preferredColorScheme(Theme.scheme)  // «Ночная» — тёмная, иначе как выбрано в «Оформлении» (по умолчанию как на iPhone)
         .sheet(isPresented: $store.showAppearance) { PairIcons().tint(.love).fontDesign(.rounded) }
         .onAppear { PairSpace.prepareDevice() }
         .onOpenURL { url in

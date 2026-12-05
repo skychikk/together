@@ -80,6 +80,7 @@ struct OurHub: View {
                         tile("Список подарков", "Желания и тайные «куплю»", "gift.fill") { GiftsView() }
                         tile("Наш плейлист", "Песни про нас", "music.note.list") { PlaylistView() }
                         tile("Договорённости", "Что мы обещаем друг другу", "hand.raised.fingers.spread.fill") { PromisesView() }
+                        tile("Наши первые разы", "Лента первых событий", "sparkles") { FirstsView() }
                     }
                 }
             }
@@ -724,6 +725,219 @@ private struct AddPromiseSheet: View {
         }) {
             CardSection("Мы договорились…") {
                 TextField("Например: обнимаемся перед сном", text: $text, axis: .vertical).lineLimit(2...4).cuteInput()
+            }
+        }
+    }
+}
+
+// MARK: - Что посмотреть / что поесть (v31)
+
+/// `plan_watch` / `plan_food` — общий список; `plan_like` — сердечко телефона (detail = id пункта, title = yes/no,
+/// одна запись на телефон и пункт). Колесо чаще выбирает то, что понравилось обоим.
+struct PicksView: View {
+    @EnvironmentObject private var store: Store
+    @State private var items: [PairSpace.Item] = []
+    @State private var error: String?
+    @State private var list = "watch"
+    @State private var draft = ""
+    @State private var shown: String?
+    @State private var spinning = false
+
+    private var kind: String { "plan_" + list }
+
+    var body: some View {
+        OurScreen(title: "Что посмотреть / поесть", category: "plan", items: $items, error: $error) {
+            let rows = items.filter { $0.kind == kind }.sorted { score($0) == score($1) ? $0.created_ms > $1.created_ms : score($0) > score($1) }
+            Picker("Список", selection: $list) {
+                Label("Посмотреть", systemImage: "film.fill").tag("watch")
+                Label("Поесть", systemImage: "fork.knife").tag("food")
+            }
+            .pickerStyle(.segmented)
+            .onChange(of: list) { shown = nil }
+            VStack(spacing: 12) {
+                Text(list == "watch" ? "Что смотрим сегодня?" : "Что едим сегодня?").font(.caption.weight(.heavy)).opacity(0.85)
+                Text(verbatim: shown ?? (rows.isEmpty ? "Добавьте варианты ниже" : "Крутите колесо 🎡"))
+                    .font(.title2.bold()).multilineTextAlignment(.center)
+                    .contentTransition(.opacity)
+                    .animation(.easeOut(duration: 0.08), value: shown)
+                Button { spin(rows) } label: { Label("Крутить", systemImage: "arrow.triangle.2.circlepath").wideButton() }
+                    .buttonStyle(GhostButtonStyle())
+                    .disabled(rows.isEmpty || spinning)
+                Text("Что нравится обоим, выпадает чаще").font(.caption).opacity(0.85)
+            }
+            .foregroundStyle(.white)
+            .padding(18)
+            .frame(maxWidth: .infinity)
+            .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
+            HStack(spacing: 10) {
+                TextField(list == "watch" ? "Фильм или сериал" : "Блюдо или место", text: $draft).cuteInput()
+                    .submitLabel(.done)
+                    .onSubmit(add)
+                Button(action: add) {
+                    Image(systemName: "plus.circle.fill").font(.system(size: 34)).foregroundStyle(Color.love)
+                }
+                .disabled(trimmed(draft).isEmpty)
+                .accessibilityLabel("Добавить")
+            }
+            if rows.isEmpty {
+                EmptyState(icon: list == "watch" ? "film" : "fork.knife", text: "Добавляйте, что хочется, и ставьте сердечки 💞")
+            }
+            ForEach(rows) { item in
+                let mine = like(item, mine: true), theirs = like(item, mine: false)
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(verbatim: item.title).font(.headline)
+                        Text(verbatim: theirs ? "\(Thoughts.pronoun) тоже хочет 💞" : "Добавил(а): \(Ours.who(item))")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                    Button { toggle(item, now: !mine) } label: {
+                        Image(systemName: mine ? "heart.fill" : "heart").font(.title2).foregroundStyle(Color.love)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(mine ? "Убрать сердечко" : "Хочу")
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+                .contextMenu {
+                    if item.mine {
+                        Button("Удалить", systemImage: "trash", role: .destructive) {
+                            run("plan", $items, $error) { try await Ours.delete(item) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private func like(_ item: PairSpace.Item, mine: Bool) -> Bool {
+        items.contains { $0.kind == "plan_like" && $0.mine == mine && $0.detail == item.id.uuidString && $0.title == "yes" }
+    }
+
+    private func score(_ item: PairSpace.Item) -> Int { (like(item, mine: true) ? 1 : 0) + (like(item, mine: false) ? 1 : 0) }
+
+    private func add() {
+        let text = trimmed(draft)
+        guard !text.isEmpty else { return }
+        draft = ""
+        run("plan", $items, $error) { try await Ours.send(kind, title: text) }
+    }
+
+    private func toggle(_ item: PairSpace.Item, now: Bool) {
+        guard let pair = store.pair else { return }
+        run("plan", $items, $error) {
+            try await PairSpace.send("plan_like", title: now ? "yes" : "no", detail: item.id.uuidString,
+                                     id: PairSpace.slot("like." + item.id.uuidString, in: pair), pair: pair)
+        }
+    }
+
+    /// Колесо: быстро перебирает варианты и замедляется. Оба «хочу» — вес 4, один — 2, никто — 1.
+    private func spin(_ rows: [PairSpace.Item]) {
+        let bag = rows.flatMap { item in Array(repeating: item.title, count: [1, 2, 4][score(item)]) }
+        guard let final = bag.randomElement() else { return }
+        spinning = true
+        Task {
+            for step in 0..<16 {
+                shown = rows.randomElement()?.title
+                UISelectionFeedbackGenerator().selectionChanged()
+                try? await Task.sleep(for: .milliseconds(50 + step * 14))
+            }
+            shown = final
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+            spinning = false
+        }
+    }
+}
+
+// MARK: - Наши первые разы (v31)
+
+/// `memory_first`: событие (title), дата (detail = yyyy-MM-dd), пара слов (body). Лента по датам, удаляет автор.
+struct FirstsView: View {
+    @State private var items: [PairSpace.Item] = []
+    @State private var error: String?
+    @State private var adding = false
+
+    static let format: DateFormatter = {
+        let f = DateFormatter()
+        f.calendar = Calendar(identifier: .gregorian)
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.dateFormat = "yyyy-MM-dd"
+        return f
+    }()
+
+    var body: some View {
+        OurScreen(title: "Наши первые разы", category: "memory", items: $items, error: $error) {
+            let firsts = items.filter { $0.kind == "memory_first" }.sorted { ($0.detail, $0.created_ms) < ($1.detail, $1.created_ms) }
+            GameHeader(title: "Наши первые разы", subtitle: "Первое свидание, первое «люблю», первая поездка…", icon: "sparkles")
+            addButton("Добавить «первый раз»") { adding = true }
+            if firsts.isEmpty {
+                EmptyState(icon: "sparkles", text: "Начните с первого свидания — когда оно было? 💞")
+            }
+            VStack(alignment: .leading, spacing: 0) {
+                ForEach(firsts) { item in
+                    HStack(alignment: .top, spacing: 12) {
+                        VStack(spacing: 0) {
+                            Circle().fill(Theme.current.gradient).frame(width: 16, height: 16).padding(.top, 4)
+                            if item.id != firsts.last?.id { Rectangle().fill(Color.love.opacity(0.3)).frame(width: 2).frame(maxHeight: .infinity) }
+                        }
+                        .frame(width: 16)
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(verbatim: Self.format.date(from: item.detail)?.formatted(date: .long, time: .omitted) ?? item.detail)
+                                .font(.caption.weight(.bold)).foregroundStyle(Color.love)
+                            Text(verbatim: item.title).font(.headline)
+                            if !item.body.isEmpty { Text(verbatim: item.body).font(.subheadline).foregroundStyle(.secondary) }
+                        }
+                        .padding(.bottom, 18)
+                        Spacer(minLength: 0)
+                    }
+                    .contentShape(Rectangle())
+                    .contextMenu {
+                        if item.mine {
+                            Button("Удалить", systemImage: "trash", role: .destructive) {
+                                run("memory", $items, $error) { try await Ours.delete(item) }
+                            }
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .card()
+            .opacity(firsts.isEmpty ? 0 : 1)
+        }
+        .sheet(isPresented: $adding, onDismiss: { Task { if let fresh = await Ours.list("memory") { items = fresh } } }) { AddFirstSheet() }
+    }
+}
+
+private struct AddFirstSheet: View {
+    @State private var title = ""
+    @State private var day = Date.now
+    @State private var note = ""
+    private let ideas = ["Первое свидание", "Первый поцелуй", "Первое «люблю»", "Первая поездка", "Первый подарок", "Первая ночь вместе", "Первая ссора", "Первое фото вдвоём"]
+
+    var body: some View {
+        FormSheet(title: "Первый раз", ready: !trimmed(title).isEmpty, save: {
+            try await Ours.send("memory_first", title: trimmed(title), body: trimmed(note), detail: FirstsView.format.string(from: day))
+        }) {
+            CardSection("Что было впервые?") {
+                TextField("Например: первое свидание", text: $title).cuteInput()
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(ideas, id: \.self) { idea in
+                            Button(idea) { title = idea }
+                                .font(.subheadline.weight(.semibold))
+                                .padding(.horizontal, 12).frame(minHeight: 36)
+                                .background(Color.love.opacity(0.15), in: Capsule())
+                                .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+            CardSection("Когда") {
+                DatePicker("Дата", selection: $day, in: ...Date.now, displayedComponents: .date)
+            }
+            CardSection("Пара слов (по желанию)") {
+                TextField("Как это было?", text: $note, axis: .vertical).lineLimit(2...4).cuteInput()
             }
         }
     }

@@ -60,6 +60,7 @@ enum Inbox {
             case "play_truth": add(item, "quote.bubble.fill", "\(who(item)) ответил(а) на правду: «\(item.title)»", tab: 2)
             case "play_dare": add(item, "flame.fill", "\(who(item)) выполнил(а) действие: «\(item.title)»", tab: 2)
             case "play_xo": add(item, "number", "\(who(item)) зовёт в крестики-нолики", tab: 2)
+            case "play_four": add(item, "circle.grid.3x3.fill", "\(who(item)) зовёт в «Четыре в ряд»", tab: 2)
             case "play_sea", "play_seax": add(item, "scope", "\(who(item)) зовёт в морской бой", tab: 2)
             case "play_quiz": add(item, "brain.head.profile", "Новый вопрос викторины: «\(item.title)»", tab: 2)
             case "play_hotcold": add(item, "thermometer.sun.fill", "\(who(item)) загадал(а) место — найди!", tab: 2)
@@ -67,7 +68,7 @@ enum Inbox {
             case "play_coupon": add(item, "ticket.fill", "\(who(item)) подарил(а) купон: «\(item.title)»", tab: 2)
             case "play_couponuse": add(item, "ticket.fill", "\(who(item)) хочет погасить купон 😏", tab: 2)
             case "play_dice": add(item, "dice.fill", "\(who(item)) бросил(а) кубики: \(item.title)", tab: 2)
-            case "play_xomove", "play_seaboard", "play_seashot", "play_seaxboard", "play_seaxshot", "play_quizans", "play_round": break
+            case "play_xomove", "play_fourmove", "play_seaboard", "play_seashot", "play_seaxboard", "play_seaxshot", "play_quizans", "play_round": break
             case "play_verdict": add(item, "checkmark.seal.fill", item.title == "yes" ? "Рисунок угадан верно ✅" : "Ответ к рисунку неверный ❌", tab: 2)
             default: add(item, "gamecontroller.fill", "\(who(item)) ответил(а) в «Играх»", tab: 2)
             }
@@ -94,6 +95,7 @@ enum Inbox {
             case "memory_capsule": add(item, "hourglass", "Открылась капсула времени: «\(item.title)»", tab: 3)
             case "memory_place": add(item, "mappin.circle.fill", "Новое место на карте: \(item.title)", tab: 3)
             case "memory_song": add(item, "music.note", "Новая песня в плейлисте: \(item.title)", tab: 3)
+            case "memory_first": add(item, "sparkles", "Новый «первый раз»: \(item.title)", tab: 3)
             default: break
             }
         }
@@ -104,6 +106,10 @@ enum Inbox {
         for item in pl where !item.mine && item.kind.hasPrefix("plan_") {
             if item.kind == "plan_promise" {
                 add(item, "hand.raised.fingers.spread.fill", "Новая договорённость: \(item.title)", tab: 3)
+            } else if item.kind == "plan_watch" || item.kind == "plan_food" {
+                add(item, item.kind == "plan_watch" ? "film.fill" : "fork.knife", "В «Что посмотреть / поесть»: \(item.title)", tab: 1)
+            } else if item.kind == "plan_like" {
+                continue
             } else {
                 add(item, "checklist", "Новый план: \(item.title)", tab: 3)
             }

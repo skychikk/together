@@ -19,11 +19,16 @@ struct PairIcons: View {
         Icon(label: "Небо", name: "SkyHearts"),
         Icon(label: "Ночь", name: "NightHearts"),
         Icon(label: "Послания", name: "BerryLetters"),
+        Icon(label: "Радуга", name: "RainbowHearts"),
+        Icon(label: "Вишня", name: "CherryHearts"),
+        Icon(label: "Закат", name: "SunsetHearts"),
+        Icon(label: "Океан", name: "OceanHearts"),
     ]
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Theme.key, store: Store.defaults) private var themeID = "rose"
+    @AppStorage(Theme.appearanceKey, store: Store.defaults) private var appearance = "system"
     @State private var activeIcon = UIApplication.shared.alternateIconName
     @State private var changing = false
     @State private var problem = false
@@ -51,6 +56,21 @@ struct PairIcons: View {
                                 .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.plain)
+                        }
+                    }
+                    .card()
+
+                    Text("Светлая или тёмная 🌗").font(.title3.bold()).padding(.top, 8)
+                    VStack(alignment: .leading, spacing: 8) {
+                        Picker("Светлая или тёмная", selection: $appearance) {
+                            Text("Как на iPhone").tag("system")
+                            Text("Светлая").tag("light")
+                            Text("Тёмная").tag("dark")
+                        }
+                        .pickerStyle(.segmented)
+                        .disabled(Theme.current.dark)
+                        if Theme.current.dark {
+                            Text("Тема «Ночная» всегда тёмная.").font(.footnote).foregroundStyle(.secondary)
                         }
                     }
                     .card()

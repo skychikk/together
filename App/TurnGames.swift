@@ -885,3 +885,131 @@ private struct PlacementGrid: View {
         return Sea.valid(ships) && Set(board.mines).isDisjoint(with: ship)
     }
 }
+
+// MARK: - Четыре в ряд (v31)
+
+/// `play_four` — новая игра (первым ходит создатель), `play_fourmove` — title = столбец 0…6, body = id игры.
+enum Four {
+    static let cols = 7, rows = 6
+
+    struct State {
+        var cells = [Bool?](repeating: nil, count: Four.cols * Four.rows)  // true — фишка создателя; ряд 0 — верхний
+        var firstTurn = true
+        var winner: Bool?
+        var line: [Int] = []
+        var full: Bool { !cells.contains(nil) }
+        var over: Bool { winner != nil || full }
+
+        func top(_ c: Int) -> Int? { (0..<Four.rows).reversed().first { cells[$0 * Four.cols + c] == nil } }
+
+        /// Фишка падает вниз столбца. Возвращает false, если ход невозможен.
+        mutating func drop(_ c: Int, first: Bool) -> Bool {
+            guard !over, (0..<Four.cols).contains(c), first == firstTurn, let r = top(c) else { return false }
+            let i = r * Four.cols + c
+            cells[i] = first
+            for (dr, dc) in [(0, 1), (1, 0), (1, 1), (1, -1)] {
+                var run = [i]
+                for sign in [1, -1] {
+                    var rr = r + dr * sign, cc = c + dc * sign
+                    while (0..<Four.rows).contains(rr), (0..<Four.cols).contains(cc), cells[rr * Four.cols + cc] == first {
+                        run.append(rr * Four.cols + cc); rr += dr * sign; cc += dc * sign
+                    }
+                }
+                if run.count >= 4 { winner = first; line = run; break }
+            }
+            firstTurn.toggle()
+            return true
+        }
+    }
+
+    static func state(_ game: PairSpace.Item, _ rows: [PairSpace.Item]) -> State {
+        var s = State()
+        for move in TurnPlay.moves("play_fourmove", of: game, in: rows) {
+            guard let c = Int(move.title) else { continue }
+            _ = s.drop(c, first: move.mine == game.mine)
+        }
+        return s
+    }
+
+    static func check() {
+        var s = State()
+        for c in [0, 1, 0, 1, 0, 1, 0] { _ = s.drop(c, first: s.firstTurn) }
+        assert(s.winner == true && s.line.count == 4)
+        var d = State()
+        for c in [0, 1, 1, 2, 2, 3, 2, 3, 3, 6, 3] { _ = d.drop(c, first: d.firstTurn) }
+        assert(d.winner == true)  // диагональ
+        var f = State()
+        assert(f.drop(0, first: false) == false && f.drop(9, first: true) == false)  // не в свою очередь / нет столбца
+    }
+}
+
+struct FourGame: View {
+    @State private var rows: [PairSpace.Item] = []
+    @State private var error: String?
+
+    var body: some View {
+        TurnScreen(title: "Четыре в ряд", rows: $rows, error: $error) {
+            GameHeader(title: "Четыре в ряд", subtitle: "Бросайте фишки по очереди. Собери 4 в ряд — по прямой или наискосок", icon: "circle.grid.3x3.fill")
+            let games = TurnPlay.games("play_four", in: rows)
+            let wins = games.map { g -> Bool? in Four.state(g, rows).winner.map { $0 == g.mine } }
+            score(wins.filter { $0 == true }.count, wins.filter { $0 == false }.count)
+            if let game = TurnPlay.latest("play_four", in: rows) {
+                let s = Four.state(game, rows)
+                let meFirst = game.mine
+                let myTurn = !s.over && s.firstTurn == meFirst
+                VStack(spacing: 14) {
+                    Text(verbatim: status(s, meFirst: meFirst, myTurn: myTurn)).font(.headline).multilineTextAlignment(.center)
+                    HStack(spacing: 4) {
+                        ForEach(0..<Four.cols, id: \.self) { c in
+                            Button {
+                                guard myTurn, s.top(c) != nil else { return }
+                                act($rows, $error) { try await TurnPlay.send("play_fourmove", title: "\(c)", body: game.id.uuidString) }
+                            } label: {
+                                VStack(spacing: 4) {
+                                    ForEach(0..<Four.rows, id: \.self) { r in
+                                        let i = r * Four.cols + c
+                                        Circle()
+                                            .fill(s.cells[i].map { $0 == meFirst ? Color.love : Color.yellow } ?? Color.primary.opacity(0.08))
+                                            .overlay(Circle().stroke(Color.white, lineWidth: s.line.contains(i) ? 3 : 0))
+                                            .aspectRatio(1, contentMode: .fit)
+                                    }
+                                }
+                                .padding(.vertical, 4)
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .disabled(!myTurn || s.top(c) == nil)
+                            .accessibilityLabel("Столбец \(c + 1)")
+                        }
+                    }
+                    .padding(8)
+                    .background(Color.cardFill, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .animation(.spring(duration: 0.35, bounce: 0.3), value: s.cells)
+                    Text(verbatim: "Твои фишки — цвета темы, у \(Thoughts.pronoun) — жёлтые. Нажми на столбец, чтобы бросить фишку.")
+                        .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .card()
+                if s.over { newGame }
+            } else {
+                EmptyState(icon: "circle.grid.3x3", text: "Начни игру — ты ходишь первым(ой).")
+                newGame
+            }
+            ResetButton(section: "four", label: "Сбросить счёт") { Task { if let fresh = await TurnPlay.rows() { rows = fresh } } }
+        }
+        .onAppear { Four.check() }
+    }
+
+    private var newGame: some View {
+        Button { act($rows, $error) { try await TurnPlay.send("play_four") } } label: {
+            Label("Новая игра", systemImage: "plus").wideButton()
+        }
+        .buttonStyle(CuteButtonStyle(filled: true))
+    }
+
+    private func status(_ s: Four.State, meFirst: Bool, myTurn: Bool) -> String {
+        if let w = s.winner { return w == meFirst ? "Ты победил(а)! 🎉" : "\(Thoughts.pronoun) победил(а) 😏" }
+        if s.full { return "Ничья 🤝" }
+        return myTurn ? "Твой ход" : "Ходит \(Thoughts.pronoun)…"
+    }
+}

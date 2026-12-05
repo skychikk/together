@@ -201,6 +201,8 @@ struct GamesView: View {
                       status: GameStatus.seaBattle(rows)) { AnyView(SeaBattleGame()) },
             GameEntry(title: "Угадай рисунок", subtitle: "Рисуй и угадывай", icon: "pencil.and.scribble", group: .turns,
                       status: GameStatus.sketch(rows)) { AnyView(SketchGame()) },
+            GameEntry(title: "Четыре в ряд", subtitle: "По очереди", icon: "circle.grid.3x3.fill", group: .turns,
+                      status: GameStatus.four(rows)) { AnyView(FourGame()) },
             GameEntry(title: "Викторина про нас", subtitle: "Вопросы о себе", icon: "brain.head.profile", group: .turns,
                       status: GameStatus.quiz(rows)) { AnyView(QuizGame()) },
         ]

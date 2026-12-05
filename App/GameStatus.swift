@@ -44,6 +44,12 @@ enum GameStatus: Equatable {
         return !s.over && s.xTurn == game.mine ? .yourTurn("Твой ход") : nil
     }
 
+    static func four(_ rows: [PairSpace.Item]) -> GameStatus? {
+        guard let game = TurnPlay.latest("play_four", in: rows) else { return nil }
+        let s = Four.state(game, rows)
+        return !s.over && s.firstTurn == game.mine ? .yourTurn("Твой ход") : nil
+    }
+
     static func seaBattle(_ rows: [PairSpace.Item]) -> GameStatus? {
         let cut = Games.cutoff("sea", rows)
         guard let game = rows.filter({ $0.kind == "play_seax" && $0.created_ms > cut }).max(by: { $0.created_ms < $1.created_ms })
