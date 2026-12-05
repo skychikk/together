@@ -23,6 +23,8 @@ struct PairIcons: View {
         Icon(label: "Вишня", name: "CherryHearts"),
         Icon(label: "Закат", name: "SunsetHearts"),
         Icon(label: "Океан", name: "OceanHearts"),
+        Icon(label: "Пастель", name: "PastelHearts"),
+        Icon(label: "Пастель 🖤", name: "PastelNoirHearts"),
     ]
     private let columns = Array(repeating: GridItem(.flexible(), spacing: 12), count: 3)
 
