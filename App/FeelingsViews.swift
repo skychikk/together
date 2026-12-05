@@ -36,9 +36,7 @@ struct MeetingSheet: View {
             .disabled(busy)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Готово") { dismiss() } }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
         }
     }
 
@@ -49,7 +47,7 @@ struct MeetingSheet: View {
                 try await Feelings.setMeeting(value)
                 store.cloudVersion += 1
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
             busy = false
         }
     }
@@ -91,9 +89,7 @@ struct NearSheet: View {
             .overlay { if busy { ProgressView() } }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Готово") { dismiss() } }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
         }
     }
 
@@ -116,7 +112,7 @@ struct NearSheet: View {
                 store.cloudVersion += 1
             } catch {
                 Store.defaults.set(on, forKey: "near.enabled")
-                self.error = error.localizedDescription
+                self.error = Oops.text(error)
             }
             busy = false
         }

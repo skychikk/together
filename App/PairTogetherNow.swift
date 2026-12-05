@@ -55,9 +55,7 @@ struct PairTogetherNow: View {
             if value != .active { holding = false; otherHolding = false }
         }
         .onDisappear { holding = false; otherHolding = false }
-        .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
-        } message: { Text(error ?? "") }
+        .modifier(Sender(error: $error))
     }
 
     private var touchPad: some View {
@@ -147,6 +145,6 @@ struct PairTogetherNow: View {
             try await PairSpace.send("theme_wallpaper", data: data, id: PairSpace.slot("wallpaper", in: pair), pair: pair)
             await refreshWallpaper(pair)
             WidgetCenter.shared.reloadTimelines(ofKind: "PairWallpaper")
-        } catch { if !Task.isCancelled { self.error = error.localizedDescription } }
+        } catch { if !Task.isCancelled { self.error = Oops.text(error) } }
     }
 }

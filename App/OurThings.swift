@@ -141,7 +141,7 @@ private struct OurScreen<Content: View>: View {
             try await action()
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             if let fresh = await Ours.list(category) { items.wrappedValue = fresh }
-        } catch { failure.wrappedValue = error.localizedDescription }
+        } catch { failure.wrappedValue = Oops.text(error) }
     }
 }
 
@@ -179,7 +179,7 @@ private struct FormSheet<Content: View>: View {
                         busy = true
                         Task {
                             defer { busy = false }
-                            do { try await save(); dismiss() } catch { self.error = error.localizedDescription }
+                            do { try await save(); dismiss() } catch { self.error = Oops.text(error) }
                         }
                     }
                     .disabled(!ready || busy)
@@ -414,7 +414,7 @@ private struct AddPlaceSheet: View {
                 coordinate = location.coordinate
                 if trimmed(name).isEmpty { name = "Здесь" }
                 message = "Выбрано твоё место (примерно, до километра)."
-            } catch { message = error.localizedDescription }
+            } catch { message = Oops.text(error) }
         }
     }
 }
@@ -514,13 +514,13 @@ struct ChallengeView: View {
 
     private func begin() {
         Task {
-            do { try await Games.reset("challenge"); version += 1 } catch { self.error = error.localizedDescription }
+            do { try await Games.reset("challenge"); version += 1 } catch { self.error = Oops.text(error) }
         }
     }
 
     private func mark(_ key: String) {
         Task {
-            do { try await Games.answer("challenge", key: key, value: "done"); version += 1 } catch { self.error = error.localizedDescription }
+            do { try await Games.answer("challenge", key: key, value: "done"); version += 1 } catch { self.error = Oops.text(error) }
         }
     }
 }

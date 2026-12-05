@@ -18,7 +18,7 @@ struct MemoryTab: View {
             .safeAreaInset(edge: .top, spacing: 0) {
                 Picker("Раздел", selection: $section) {
                     Text("Календарь").tag(0)
-                    Text("Воспоминания").tag(1)
+                    Text("Фото").tag(1)
                     Text("Планы").tag(2)
                     Text("Наше").tag(3)
                 }
@@ -34,9 +34,7 @@ struct MemoryTab: View {
 /// Сообщение об ошибке в алерте — общий модификатор для экранов «Памяти».
 private extension View {
     func failure(_ error: Binding<String?>) -> some View {
-        alert("Не получилось", isPresented: Binding(get: { error.wrappedValue != nil }, set: { if !$0 { error.wrappedValue = nil } })) {
-            Button("OK") {}
-        } message: { Text(error.wrappedValue ?? "") }
+        modifier(Sender(error: error))
     }
 }
 
@@ -70,7 +68,7 @@ struct MemoriesView: View {
                         EmptyState(icon: "photo.on.rectangle.angled", text: "Здесь будет ваш общий альбом: фото, подписи и прошедшие свидания 📸")
                     }
                     ForEach(items) { item in
-                        MemoryCard(item: item, compact: false)
+                        MemoryCard(item: item, compact: false, onDelete: item.mine ? { deleting = item } : nil)
                             .card()
                             .contextMenu {
                                 if item.mine {
@@ -97,7 +95,7 @@ struct MemoriesView: View {
             Button("Удалить", role: .destructive) {
                 guard let item = deleting else { return }
                 Task {
-                    do { try await Memories.delete(item); await load() } catch { self.error = error.localizedDescription }
+                    do { try await Memories.delete(item); await load() } catch { self.error = Oops.text(error) }
                 }
             }
         }
@@ -116,13 +114,14 @@ struct MemoriesView: View {
 
     private func load(report: Bool = false) async {
         guard store.pair != nil else { return }
-        do { items = try await Memories.album() } catch { if report { self.error = error.localizedDescription } }
+        do { items = try await Memories.album() } catch { if report { self.error = Oops.text(error) } }
     }
 }
 
 private struct MemoryCard: View {
     let item: PairSpace.Item
     let compact: Bool
+    var onDelete: (() -> Void)? = nil
     @State private var photo: UIImage?
 
     var body: some View {
@@ -142,8 +141,20 @@ private struct MemoryCard: View {
                 Spacer()
                 Text(Memories.day(item), format: .dateTime.day().month().year()).font(.caption).foregroundStyle(.secondary)
             }
-            Text(verbatim: item.mine ? "Добавил(а) ты" : "Добавил(а) " + (item.name.isEmpty ? "партнёр" : item.name))
-                .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+            HStack {
+                Text(verbatim: item.mine ? "Добавлено тобой" : "Добавлено: " + (item.name.isEmpty ? "партнёр" : item.name))
+                    .font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                Spacer()
+                if let onDelete {
+                    Menu {
+                        Button("Удалить", systemImage: "trash", role: .destructive, action: onDelete)
+                    } label: {
+                        Image(systemName: "ellipsis").font(.headline).foregroundStyle(.secondary)
+                            .frame(width: 44, height: 32)
+                    }
+                    .accessibilityLabel("Ещё")
+                }
+            }
         }
         .task(id: item.id) {
             guard item.attachment, photo == nil, let data = try? await PairSpace.file(item) else { return }
@@ -216,7 +227,7 @@ private struct AddMemorySheet: View {
                 try await Memories.addMemory(caption: caption.trimmingCharacters(in: .whitespacesAndNewlines), day: day, photo: data)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }
@@ -227,6 +238,7 @@ struct PlansView: View {
     @EnvironmentObject var store: Store
     @State private var items: [PairSpace.Item] = []
     @State private var drafts: [String: String] = [:]
+    @State private var removing: PairSpace.Item?
     @State private var busy = false
     @State private var error: String?
 
@@ -249,6 +261,13 @@ struct PlansView: View {
             }
         }
         .refreshable { await load(report: true) }
+        .confirmationDialog("Удалить «\(removing?.title ?? "")» у вас обоих?",
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible) {
+            Button("Удалить", role: .destructive) {
+                if let item = removing { run { try await Memories.delete(item) } }
+            }
+        }
         .failure($error)
     }
 
@@ -280,7 +299,7 @@ struct PlansView: View {
                         .foregroundStyle(item.checked ? .secondary : .primary)
                     Spacer()
                     if item.mine {
-                        Button { run { try await Memories.delete(item) } } label: { Image(systemName: "trash").foregroundStyle(.secondary) }
+                        Button { removing = item } label: { Image(systemName: "trash").foregroundStyle(.secondary).frame(width: 44, height: 44) }
                             .buttonStyle(.borderless)
                             .accessibilityLabel("Удалить")
                     }
@@ -313,12 +332,12 @@ struct PlansView: View {
         busy = true
         Task {
             defer { busy = false }
-            do { try await action(); await load() } catch { self.error = error.localizedDescription }
+            do { try await action(); await load() } catch { Oops.retry = { run(action) }; self.error = Oops.text(error) }
         }
     }
 
     private func load(report: Bool = false) async {
         guard store.pair != nil else { return }
-        do { items = try await Memories.plans() } catch { if report { self.error = error.localizedDescription } }
+        do { items = try await Memories.plans() } catch { if report { self.error = Oops.text(error) } }
     }
 }

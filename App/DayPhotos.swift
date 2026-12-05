@@ -142,7 +142,7 @@ struct DayPhotosSection: View {
         busy = true
         Task {
             defer { busy = false }
-            do { try await action(); error = nil; await load() } catch { self.error = error.localizedDescription }
+            do { try await action(); error = nil; await load() } catch { self.error = Oops.text(error) }
         }
     }
 

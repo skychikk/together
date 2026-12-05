@@ -61,9 +61,7 @@ struct DatesView: View {
                 if let item = deleting { run { try await Memories.delete(item); await reload() } }
             }
         }
-        .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
-        } message: { Text(error ?? "") }
+        .modifier(Sender(error: $error))
     }
 
     // MARK: Рулетка
@@ -286,7 +284,7 @@ struct DatesView: View {
             do {
                 try await action()
                 withAnimation { version += 1 }
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }
@@ -382,7 +380,7 @@ private struct DateDoneSheet: View {
                 await saved()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }
@@ -436,7 +434,7 @@ private struct InviteSheet: View {
                                        note: note.trimmingCharacters(in: .whitespacesAndNewlines))
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }

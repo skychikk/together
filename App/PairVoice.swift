@@ -84,9 +84,7 @@ struct PairVoice: View {
         .onChange(of: audio.error) { _, error in
             if let error { issue = error; audio.error = nil }
         }
-        .alert("Не получилось", isPresented: Binding(get: { issue != nil }, set: { if !$0 { issue = nil } })) {
-            Button("OK") {}
-        } message: { Text(issue ?? "") }
+        .modifier(Sender(error: $issue))
     }
 
     private func refresh(report: Bool = false) async {
@@ -94,7 +92,7 @@ struct PairVoice: View {
         do {
             let result = try await PairSpace.list("signal", pair: pair)
             if !Task.isCancelled && store.pair == pair { recordings = result.filter { $0.kind == "signal_voice" } }
-        } catch { if report && !Task.isCancelled { issue = error.localizedDescription } }
+        } catch { if report && !Task.isCancelled { issue = Oops.text(error) } }
     }
 
     private func run(_ action: @escaping @MainActor () async throws -> Void) {
@@ -102,7 +100,7 @@ struct PairVoice: View {
         busy = true
         Task { @MainActor in
             defer { busy = false }
-            do { try await action() } catch { issue = error.localizedDescription }
+            do { try await action() } catch { issue = Oops.text(error) }
         }
     }
 }

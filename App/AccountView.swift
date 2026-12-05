@@ -25,7 +25,7 @@ final class TogetherAccount: ObservableObject {
             let token = try await validSession()
             lastSaved = try await AccountVault.profile(token)
             await sync()
-        } catch { backupError = error.localizedDescription }
+        } catch { backupError = Oops.text(error) }
     }
 
     func signIn(email: String, password: String) async throws {
@@ -97,7 +97,7 @@ final class TogetherAccount: ObservableObject {
             backupError = "Войди повторно, чтобы восстановить синхронизацию аккаунта."
         } catch is CancellationError {
             // Система завершила фоновые задачи.
-        } catch { backupError = error.localizedDescription }
+        } catch { backupError = Oops.text(error) }
     }
 
     func signOut() async throws {
@@ -186,9 +186,7 @@ struct TogetherAccountView: View {
             .overlay { if busy { ProgressView().padding().background(.regularMaterial, in: RoundedRectangle(cornerRadius: 16)) } }
             .interactiveDismissDisabled(busy)
             .task { canGoogle = await AccountAPI.canSignInWithGoogle() }
-            .alert("Не получилось", isPresented: Binding(get: { failure != nil }, set: { if !$0 { failure = nil } })) {
-                Button("OK") {}
-            } message: { Text(failure ?? "") }
+            .modifier(Sender(error: $failure))
         }
     }
 
@@ -368,7 +366,7 @@ struct TogetherAccountView: View {
             defer { busy = false }
             do { try await action() }
             catch let error as ASWebAuthenticationSessionError where error.code == .canceledLogin {}
-            catch { failure = error.localizedDescription }
+            catch { failure = Oops.text(error) }
         }
     }
 }

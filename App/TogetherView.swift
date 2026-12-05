@@ -12,7 +12,8 @@ struct TogetherView: View {
     @State private var busy = false
     @State private var error: String?
     @State private var done: String?
-    @State private var glow = false
+    @State private var pending: String?           // комплимент ждёт 3 секунды — можно отменить
+    @State private var pendingTask: Task<Void, Never>?
 
     var body: some View {
         NavigationStack {
@@ -24,8 +25,8 @@ struct TogetherView: View {
                     } else if Store.role.isEmpty {
                         hint("Выбери в окне «Пара» (вкладка «Мы»), кто ты: парень или девушка.")
                     }
-                    supportButton
                     datesLink
+                    supportButton
                     statusCard
                     complimentCard
                     noteCard
@@ -39,7 +40,20 @@ struct TogetherView: View {
             .disabled(busy)
             .overlay { if busy { ProgressView() } }
             .overlay(alignment: .bottom) {
-                if let done {
+                if let pending {
+                    HStack(spacing: 12) {
+                        Text("Отправлю «\(pending)»").font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Button("Отменить") {
+                            pendingTask?.cancel()
+                            self.pending = nil
+                        }
+                        .font(.subheadline.weight(.bold))
+                    }
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(.thinMaterial, in: Capsule())
+                    .padding(.horizontal).padding(.bottom, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                } else if let done {
                     Text(verbatim: done).font(.headline)
                         .padding(.horizontal, 18).padding(.vertical, 12)
                         .background(.thinMaterial, in: Capsule())
@@ -48,6 +62,7 @@ struct TogetherView: View {
                 }
             }
             .animation(.spring(response: 0.4, dampingFraction: 0.7), value: done)
+            .animation(.spring(response: 0.4, dampingFraction: 0.7), value: pending)
             .refreshable {
                 await store.sync()
                 _ = await Feelings.refresh()
@@ -62,9 +77,7 @@ struct TogetherView: View {
                     if let d = deleting { run { try await ImportantDates.delete(d) } }
                 }
             }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
         }
     }
 
@@ -119,8 +132,6 @@ struct TogetherView: View {
             .padding(.vertical, 4)
         }
         .buttonStyle(CuteButtonStyle(filled: true))
-        .shadow(color: Color.love.opacity(glow ? 0.55 : 0.2), radius: glow ? 16 : 8)
-        .onAppear { withAnimation(.easeInOut(duration: 1.4).repeatForever()) { glow = true } }
     }
 
     // MARK: статус
@@ -179,7 +190,7 @@ struct TogetherView: View {
                     send(compliment: compliment)
                     compliment = ""
                 } label: { Image(systemName: "paperplane.fill").frame(width: 30, height: 30) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(CuteButtonStyle(filled: true, compact: true))
                 .disabled(compliment.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityLabel("Отправить комплимент")
             }
@@ -187,9 +198,17 @@ struct TogetherView: View {
         .card()
     }
 
+    /// Комплимент уходит через 3 секунды: случайное касание можно отменить.
     private func send(compliment text: String) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-        run(done: "💌 Комплимент отправлен") { try await Feelings.sendCompliment(text) }
+        pendingTask?.cancel()
+        pending = text
+        pendingTask = Task {
+            do { try await Task.sleep(for: .seconds(3)) } catch { return }
+            guard pending == text else { return }
+            pending = nil
+            run(done: "💌 Комплимент отправлен") { try await Feelings.sendCompliment(text) }
+        }
     }
 
     // MARK: записка дня
@@ -216,7 +235,7 @@ struct TogetherView: View {
                         note = ""
                     }
                 } label: { Image(systemName: "paperplane.fill").frame(width: 30, height: 30) }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(CuteButtonStyle(filled: true, compact: true))
                 .disabled(note.trimmingCharacters(in: .whitespaces).isEmpty)
                 .accessibilityLabel("Отправить записку")
             }
@@ -248,7 +267,7 @@ struct TogetherView: View {
                         .background(Color.purple.opacity(0.12), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
                         .frame(maxWidth: .infinity, alignment: .leading)
                 } else {
-                    Text("\(Thoughts.pronoun) уже \(Thoughts.partner("ответил", "ответила")). Ответь сам(а), чтобы увидеть 🙈")
+                    Text("\(Thoughts.pronoun) уже \(Thoughts.partner("ответил", "ответила")). Ответь \(Store.role == "boy" ? "сам" : "сама"), чтобы увидеть 🙈")
                         .font(.subheadline).foregroundStyle(.secondary)
                 }
             } else {
@@ -316,7 +335,8 @@ struct TogetherView: View {
                     if done == message { done = nil }
                 }
             } catch {
-                self.error = error.localizedDescription
+                Oops.retry = { run(done: message, action) }
+                self.error = Oops.text(error)
             }
             busy = false
         }
@@ -370,7 +390,7 @@ struct AddDateView: View {
                                 store.cloudVersion += 1
                                 dismiss()
                             } catch {
-                                self.error = error.localizedDescription
+                                self.error = Oops.text(error)
                             }
                             busy = false
                         }
@@ -378,9 +398,7 @@ struct AddDateView: View {
                     .disabled(title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
         }
     }
 }

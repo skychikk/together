@@ -38,6 +38,7 @@ struct PairMessages: View {
     @State private var attachment: MessagePhoto?
     @State private var error: String?
     @State private var busy = false
+    @State private var sentTouch = false
 
     struct MessagePhoto: Identifiable {
         let id = UUID()
@@ -50,25 +51,19 @@ struct PairMessages: View {
                 if store.pair == nil {
                     PairInvite()
                 } else {
-                    voiceCard
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    Menu {
                         ForEach(PairComposeKind.allCases) { kind in
-                            Button { composer = kind } label: {
-                                VStack(spacing: 6) {
-                                    Image(systemName: kind.image).font(.title2).foregroundStyle(Color.love)
-                                    Text(kind.title).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
-                                }
-                                .frame(maxWidth: .infinity, minHeight: 64)
-                            }
-                            .buttonStyle(CuteButtonStyle())
+                            Button { composer = kind } label: { Label(kind.title, systemImage: kind.image) }
                         }
+                    } label: {
+                        row("square.and.pencil", "Написать послание", "Записка, фото, рисунок, секрет или «Открой, когда…»", chevron: "chevron.down")
                     }
+                    .buttonStyle(CuteButtonStyle(filled: true))
+                    voiceCard
                     NavigationLink { PairTogetherNow() } label: {
-                        Label("Сейчас вдвоём", systemImage: "heart.circle.fill")
-                            .font(.headline).frame(maxWidth: .infinity, alignment: .leading)
+                        row("heart.circle.fill", "Сейчас вдвоём", "Когда вы рядом друг с другом")
                     }
-                    .buttonStyle(.plain)
-                    .card()
+                    .buttonStyle(CuteButtonStyle())
                     VStack(alignment: .leading, spacing: 10) {
                         Text("Ответить касанием").font(.title3.bold())
                         HStack { ForEach(Thoughts.kinds, id: \.id) { sendButton($0) } }
@@ -98,7 +93,8 @@ struct PairMessages: View {
                                 Button { open(entry) } label: { Label("Открыть", systemImage: "photo") }
                                     .buttonStyle(.borderless)
                             }
-                            Text(entry.mine ? "Ты" : entry.name.isEmpty ? "Партнёр" : entry.name)
+                            (Text(entry.mine ? "Ты" : entry.name.isEmpty ? "Партнёр" : entry.name)
+                             + Text(" · ") + Text(entry.date, format: .relative(presentation: .named)))
                                 .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
@@ -114,15 +110,6 @@ struct PairMessages: View {
         .navigationTitle("Послания")
         .navigationDestination(isPresented: $showPaired) { PairTogetherNow() }
         .navigationDestination(isPresented: $showVoice) { PairVoice() }
-        .toolbar {
-            if store.pair != nil {
-                Menu {
-                    ForEach(PairComposeKind.allCases) { kind in
-                        Button { composer = kind } label: { Label(kind.title, systemImage: kind.image) }
-                    }
-                } label: { Label("Добавить", systemImage: "plus.circle.fill") }
-            }
-        }
         .sheet(item: $composer, onDismiss: { Task { await refresh() } }) { PairMessageComposer(kind: $0) }
         .sheet(item: $attachment) { opened in
             Image(uiImage: opened.image).resizable().scaledToFit().padding(12)
@@ -144,28 +131,40 @@ struct PairMessages: View {
             }
         }
         .refreshable { await refresh(report: true) }
-        .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
-        } message: { Text(error ?? "") }
+        .overlay(alignment: .bottom) {
+            if sentTouch {
+                Text("Отправлено 💗").font(.headline)
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .background(.thinMaterial, in: Capsule())
+                    .padding(.bottom, 12)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.spring(response: 0.4, dampingFraction: 0.7), value: sentTouch)
+        .modifier(Sender(error: $error))
+    }
+
+    /// Строка-карточка: значок в круге, название, подпись.
+    private func row(_ icon: String, _ title: String, _ subtitle: String, chevron: String = "chevron.right") -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.title2)
+                .frame(width: 46, height: 46)
+                .background(Color.love.opacity(0.15), in: Circle())
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(subtitle).font(.caption.weight(.semibold)).opacity(0.8)
+            }
+            .multilineTextAlignment(.leading)
+            Spacer()
+            Image(systemName: chevron)
+        }
+        .padding(.vertical, 4)
     }
 
     private var voiceCard: some View {
-        Button { showVoice = true } label: {
-            HStack(spacing: 12) {
-                Image(systemName: "waveform")
-                    .font(.title2)
-                    .frame(width: 46, height: 46)
-                    .background(.white.opacity(0.25), in: Circle())
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Голосовые записки").font(.headline)
-                    Text("Запиши, как скучаешь 🎙️").font(.caption.weight(.semibold)).opacity(0.9)
-                }
-                Spacer()
-                Image(systemName: "chevron.right")
-            }
-            .padding(.vertical, 4)
-        }
-        .buttonStyle(CuteButtonStyle(filled: true))
+        Button { showVoice = true } label: { row("waveform", "Голосовые записки", "Запиши, как скучаешь 🎙️") }
+            .buttonStyle(CuteButtonStyle())
     }
 
     /// Касание уходит туда же, куда кнопки на вкладке «Мы»: партнёр увидит его на виджете.
@@ -178,7 +177,9 @@ struct PairMessages: View {
                 do {
                     try await Thoughts.send(kind)
                     UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                } catch { self.error = error.localizedDescription }
+                    sentTouch = true
+                    Task { try? await Task.sleep(for: .seconds(2)); sentTouch = false }
+                } catch { self.error = Oops.text(error) }
             }
         } label: {
             VStack(spacing: 4) {
@@ -198,7 +199,7 @@ struct PairMessages: View {
                 let data = try await PairSpace.file(item, pair: pair)
                 guard store.pair == pair, let image = UIImage(data: data) else { return }
                 attachment = MessagePhoto(image: image)
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 
@@ -209,7 +210,7 @@ struct PairMessages: View {
             guard !Task.isCancelled, store.pair == pair else { return }
             // Касания живут в thoughts; здесь только записки, фото, рисунки и секреты.
             entries = result.filter { PairComposeKind(rawValue: String($0.kind.dropFirst("signal_".count))) != nil }
-        } catch { if report && !Task.isCancelled { self.error = error.localizedDescription } }
+        } catch { if report && !Task.isCancelled { self.error = Oops.text(error) } }
     }
 }
 
@@ -311,7 +312,7 @@ private struct PairMessageComposer: View {
                                              data: data, id: messageID, pair: pair)
                 }
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }

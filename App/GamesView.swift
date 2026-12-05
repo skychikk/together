@@ -174,7 +174,10 @@ struct GamesView: View {
         .card()
     }
 
-    private var games: [GameEntry] {
+    private var games: [GameEntry] { Self.mainGames(rows) }
+
+    /// Обычные игры вкладки; «Мы» считает по ним, сколько ждут твоего хода.
+    static func mainGames(_ rows: [PairSpace.Item]) -> [GameEntry] {
         [
             GameEntry(title: "Кто из нас?", subtitle: "Голосуете оба", icon: "person.2.fill", group: .about,
                       status: .round("who", count: Games.who.count)) { AnyView(WhoGame()) },
@@ -484,6 +487,7 @@ enum Oops {
     static func text(_ error: Error) -> String {
         // Свои понятные подсказки («Сначала подключитесь…») показываем как есть, техническое — нет.
         if let failure = error as? Cloud.Failure, let text = failure.errorDescription, !text.hasPrefix("Сервер ответил") { return text }
+        if let failure = error as? AccountAPI.Failure, let text = failure.errorDescription { return text }
         switch (error as? URLError)?.code {
         case .notConnectedToInternet?, .networkConnectionLost?, .dataNotAllowed?:
             return "Нет интернета. Проверь Wi-Fi или мобильную сеть и попробуй ещё раз."

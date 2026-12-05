@@ -156,6 +156,7 @@ struct CounterView: View {
     @State private var inbox: [Inbox.Event] = []
     @State private var inboxSeen = Inbox.seen
     @State private var showInbox = false
+    @State private var showStart = false
 
     var body: some View {
         NavigationStack {
@@ -172,14 +173,19 @@ struct CounterView: View {
                         } else {
                             PairInvite()
                         }
-                        if store.startDate != nil {
-                        DatePicker(
-                            "Начало отношений 💕",
-                            selection: Binding(get: { store.startDate ?? .now }, set: { store.startDate = $0 }),
-                            in: ...Date.now,
-                            displayedComponents: .date
-                        )
-                        .card()
+                        if let start = store.startDate {
+                            Button { showStart = true } label: {
+                                HStack {
+                                    Label("Вместе с \(start.formatted(date: .long, time: .omitted))", systemImage: "heart.fill")
+                                        .font(.subheadline.weight(.semibold))
+                                    Spacer()
+                                    Text("Изменить").font(.subheadline).foregroundStyle(Color.love)
+                                }
+                                .multilineTextAlignment(.leading)
+                                .frame(maxWidth: .infinity)
+                            }
+                            .buttonStyle(.plain)
+                            .card()
                         }
                     }
                     .multilineTextAlignment(.center)
@@ -226,15 +232,14 @@ struct CounterView: View {
             .sheet(isPresented: $showMeeting) { MeetingSheet() }
             .sheet(isPresented: $showNear) { NearSheet() }
             .sheet(isPresented: $showInbox) { InboxView(events: inbox, seen: inboxSeen) }
+            .sheet(isPresented: $showStart) { StartDateSheet() }
             .task(id: store.pair) {
                 while !Task.isCancelled {
                     if store.pair != nil { inbox = await Inbox.load() }
                     do { try await Task.sleep(for: .seconds(20)) } catch { break }
                 }
             }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
             .onAppear { withAnimation(.spring(response: 0.6, dampingFraction: 0.6)) { appeared = true } }
         }
     }
@@ -267,6 +272,7 @@ struct CounterView: View {
                     }
                 }
                 .buttonStyle(.plain)
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
             } else {
                 Image(systemName: "heart.fill")
@@ -290,9 +296,9 @@ struct CounterView: View {
         VStack(spacing: 2) {
             Text(title).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
             Text(verbatim: value).font(.system(.subheadline, design: .rounded).weight(.bold))
-                .foregroundStyle(color).lineLimit(1).minimumScaleFactor(0.7)
+                .foregroundStyle(color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 8).padding(.horizontal, 4)
         .background(color.opacity(0.1), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
     }
@@ -305,8 +311,8 @@ struct CounterView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("моё настроение").font(.caption2.weight(.bold)).opacity(0.9)
                     Text(mine.map { "\($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать ✨")
-                        .font(.headline).lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(height: 30, alignment: .center)
+                        .font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .frame(minHeight: 30, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
             }
@@ -327,15 +333,12 @@ struct CounterView: View {
     private var energyCard: some View {
         let value = Feelings.energy("mine") ?? 0
         return VStack(alignment: .leading, spacing: 6) {
-            Text("энергия").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
+            Text("энергия · видно партнёру").font(.caption2.weight(.bold)).foregroundStyle(.secondary)
             HStack(spacing: 4) {
                 ForEach(1...5, id: \.self) { level in
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        Task {
-                            do { try await Feelings.setEnergy(level); store.cloudVersion += 1 }
-                            catch { self.error = error.localizedDescription }
-                        }
+                        setEnergy(level)
                     } label: {
                         Capsule().fill(level <= value ? Color.green : Color.secondary.opacity(0.2))
                             .frame(height: 12)
@@ -353,6 +356,27 @@ struct CounterView: View {
         .shadow(color: Color.love.opacity(0.18), radius: 8, y: 4)
     }
 
+    private func setEnergy(_ level: Int) {
+        Task {
+            do { try await Feelings.setEnergy(level); store.cloudVersion += 1 }
+            catch { Oops.retry = { setEnergy(level) }; self.error = Oops.text(error) }
+        }
+    }
+
+    private func sendThought(_ kind: Thoughts.Kind) {
+        sending = true
+        Task {
+            do {
+                try await Thoughts.send(kind)
+                withAnimation { sent = kind.id }
+            } catch {
+                Oops.retry = { sendThought(kind) }
+                self.error = Oops.text(error)
+            }
+            sending = false
+        }
+    }
+
     @ViewBuilder private var thoughtButton: some View {
         VStack(spacing: 10) {
             Text("Пошли нежность 💌").font(.headline)
@@ -362,16 +386,7 @@ struct CounterView: View {
                         burst = kind.id
                         burstID = UUID()
                         UIImpactFeedbackGenerator(style: kind.id == "buzz" ? .heavy : .medium).impactOccurred()
-                        sending = true
-                        Task {
-                            do {
-                                try await Thoughts.send(kind)
-                                withAnimation { sent = kind.id }
-                            } catch {
-                                self.error = error.localizedDescription
-                            }
-                            sending = false
-                        }
+                        sendThought(kind)
                     } label: {
                         VStack(spacing: 4) {
                             Text(kind.emoji).font(.title2)
@@ -417,7 +432,7 @@ struct MoodPicker: View {
                                     store.cloudVersion += 1
                                     dismiss()
                                 } catch {
-                                    self.error = error.localizedDescription
+                                    self.error = Oops.text(error)
                                 }
                                 busy = false
                             }
@@ -442,9 +457,7 @@ struct MoodPicker: View {
             .navigationTitle("Настроение дня")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar { Button("Готово") { dismiss() } }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
         }
     }
 }
@@ -622,11 +635,11 @@ struct CalendarView: View {
         // Без своего NavigationStack: календарь живёт внутри вкладки «Память».
             ScrollView {
                 HStack {
-                    Button { shift(-1) } label: { Image(systemName: "chevron.left") }
+                    monthButton("chevron.left", "Прошлый месяц") { shift(-1) }
                     Spacer()
                     Text(month, format: .dateTime.month(.wide).year()).font(.title3.bold())
                     Spacer()
-                    Button { shift(1) } label: { Image(systemName: "chevron.right") }
+                    monthButton("chevron.right", "Следующий месяц") { shift(1) }
                 }
                 .padding(.vertical)
 
@@ -643,18 +656,37 @@ struct CalendarView: View {
                         }
                     }
                 }
+                Label("Нажми на день, чтобы добавить фото и заметку", systemImage: "hand.tap")
+                    .font(.footnote).foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.top, 12)
             }
             .contentMargins(.horizontal, 16, for: .scrollContent)
             .themed()
             .refreshable { await store.sync() }   // потянуть вниз — обновить
             .safeAreaInset(edge: .bottom) {
-                if let error = store.syncError {
-                    Text("Нет связи с сервером: \(error)")
-                        .font(.caption).foregroundStyle(.red).padding(8)
+                if store.syncError != nil {
+                    Text("Нет связи с сервером. Потяни экран вниз, чтобы обновить.")
+                        .font(.caption.weight(.semibold)).foregroundStyle(.red)
+                        .padding(.horizontal, 14).padding(.vertical, 8)
+                        .background(.thinMaterial, in: Capsule())
+                        .padding(8)
                 }
             }
             .sheet(item: $selected, onDismiss: { Task { await loadPhotos() } }) { DayView(date: $0.date) }
             .task(id: month) { await loadPhotos() }
+    }
+
+    private func monthButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.headline)
+                .frame(width: 44, height: 44)
+                .background(Color.cardFill, in: Circle())
+                .shadow(color: Color.love.opacity(0.18), radius: 6, y: 3)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(Color.love)
+        .accessibilityLabel(label)
     }
 
     private func loadPhotos() async {
@@ -776,9 +808,7 @@ struct DayView: View {
             .confirmationDialog("Удалить фото, подпись и обе заметки за этот день?", isPresented: $confirmDelete, titleVisibility: .visible) {
                 Button("Удалить", role: .destructive) { run { try await store.remove(date); return true } }
             }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
             .alert("Сохранено", isPresented: Binding(get: { notice != nil }, set: { if !$0 { notice = nil } })) {
                 Button("OK") { dismiss() }
             } message: { Text(notice ?? "") }
@@ -803,7 +833,7 @@ struct DayView: View {
         busy = true
         Task {
             defer { busy = false }
-            do { if try await action() { dismiss() } } catch { self.error = error.localizedDescription }
+            do { if try await action() { dismiss() } } catch { self.error = Oops.text(error) }
         }
     }
 }
@@ -964,14 +994,17 @@ struct PairAvatar: View {
 private struct TodayStrip: View {
     @EnvironmentObject var store: Store
     @State private var streak: Int?
+    @State private var games: Int?
+    @State private var question = "ответить"
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             Label("Сегодня", systemImage: "sun.max.fill").font(.headline).foregroundStyle(Color.love)
             HStack(spacing: 8) {
                 chip("flame.fill", streak.map { "\($0) \(Together.word($0, "день", "дня", "дней"))" } ?? "…", "серия") { store.openTab = 3 }
-                chip("airplane", Feelings.meetingText() ?? "—", "до встречи") { store.openTab = 1 }
-                chip("questionmark.bubble.fill", "ответить", "вопрос дня") { store.openTab = 1 }
+                chip("gamecontroller.fill", games.map { $0 > 0 ? "\($0) \(Together.word($0, "игра", "игры", "игр"))" : "сыграть" } ?? "…",
+                     games ?? 0 > 0 ? "ждут тебя" : "игры") { store.openTab = 2 }
+                chip("questionmark.bubble.fill", question, "вопрос дня") { store.openTab = 1 }
             }
             .fixedSize(horizontal: false, vertical: true)
             Text(Questions.today()).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
@@ -979,19 +1012,61 @@ private struct TodayStrip: View {
         }
         .multilineTextAlignment(.leading)
         .card()
-        .task(id: store.pair) { streak = await Streak.days() }
+        .task(id: store.pair) {
+            streak = await Streak.days()
+            while !Task.isCancelled, store.pair != nil {
+                if let rows = await Games.refresh() {
+                    games = GamesView.mainGames(rows).filter { $0.status?.needsYou == true }.count
+                }
+                if let answers = try? await Questions.load() {
+                    let mine = answers.contains { $0.from_role == Store.role }
+                    let theirs = answers.contains { $0.from_role == Thoughts.partnerRole }
+                    question = mine ? "отвечено ✓" : theirs ? "ждёт тебя" : "ответить"
+                }
+                do { try await Task.sleep(for: .seconds(30)) } catch { break }
+            }
+        }
     }
 
     private func chip(_ icon: String, _ value: String, _ caption: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.title3).foregroundStyle(Color.love)
-                Text(verbatim: value).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(verbatim: value).font(.subheadline.weight(.bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                    .multilineTextAlignment(.center)
                     .contentTransition(.numericText())
                 Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .buttonStyle(CuteButtonStyle(compact: true))
+    }
+}
+
+/// Дата начала отношений: меняется только здесь, кнопкой «Сохранить», чтобы случайное касание не сбило счётчик.
+private struct StartDateSheet: View {
+    @EnvironmentObject var store: Store
+    @Environment(\.dismiss) private var dismiss
+    @State private var day = Date.now
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                CardSection("Когда всё началось?") {
+                    DatePicker("Дата", selection: $day, in: ...Date.now, displayedComponents: .date)
+                        .datePickerStyle(.graphical)
+                }
+                .padding()
+            }
+            .themed()
+            .navigationTitle("Начало отношений")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Сохранить") { store.startDate = day; dismiss() } }
+            }
+            .onAppear { day = store.startDate ?? .now }
+        }
+        .presentationDetents([.large])
     }
 }
