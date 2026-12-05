@@ -177,7 +177,8 @@ struct RoundGame<Card: View>: View {
         }
         .task {
             await Games.refresh()
-            if Games.progress(section, count: count).both == count, !(adult && !Games.adultUnlocked) { newRound() }
+            // Сам новый круг заводит один телефон: два сброса одновременно прятали бы свежие ответы. Второму — кнопка «Новый круг».
+            if Store.role != "girl", Games.progress(section, count: count).both == count, !(adult && !Games.adultUnlocked) { newRound() }
         }
         .modifier(Sender(error: $error))
     }

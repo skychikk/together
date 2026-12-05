@@ -667,8 +667,37 @@ enum Games {
     private static var pair: String? { d.string(forKey: "pair") }
 
     /// Ключ вопроса → ответ. Свои и партнёра, отдельно для каждой пары.
-    static var mine: [String: String] { pair.flatMap { d.dictionary(forKey: "play.\($0).mine") as? [String: String] } ?? [:] }
-    static var partner: [String: String] { pair.flatMap { d.dictionary(forKey: "play.\($0).partner") as? [String: String] } ?? [:] }
+    /// Держим в памяти: читать словарь из хранилища на каждый вопрос — сотни раз за кадр, отсюда были лаги.
+    static var mine: [String: String] { pair.map { p in locked { answers(p).mine } } ?? [:] }
+    static var partner: [String: String] { pair.map { p in locked { answers(p).partner } } ?? [:] }
+
+    private static let lock = NSLock()
+    private static var cache: (pair: String, mine: [String: String], partner: [String: String])?
+
+    private static func locked<T>(_ body: () -> T) -> T {
+        lock.lock(); defer { lock.unlock() }
+        return body()
+    }
+
+    /// Только под замком.
+    private static func answers(_ pair: String) -> (mine: [String: String], partner: [String: String]) {
+        if let cache, cache.pair == pair { return (cache.mine, cache.partner) }
+        let own = d.dictionary(forKey: "play.\(pair).mine") as? [String: String] ?? [:]
+        let other = d.dictionary(forKey: "play.\(pair).partner") as? [String: String] ?? [:]
+        cache = (pair, own, other)
+        return (own, other)
+    }
+
+    /// Прочитать, поменять и сохранить ответы одним шагом, чтобы обновление с сервера не затёрло только что данный ответ.
+    private static func change(_ pair: String, _ edit: (inout [String: String], inout [String: String]) -> Void) {
+        locked {
+            var (own, other) = answers(pair)
+            edit(&own, &other)
+            d.set(own, forKey: "play.\(pair).mine")
+            d.set(other, forKey: "play.\(pair).partner")
+            cache = (pair, own, other)
+        }
+    }
 
     /// Оба подтвердили, что им есть 18. Раз открыв, запоминаем навсегда (для этой пары),
     /// чтобы 18+ не пропадало, если старая запись ушла за предел списка на сервере.
@@ -686,26 +715,25 @@ enum Games {
         }
         try await PairSpace.send("play_" + kind, title: String(value.prefix(300)), detail: key,
                                  id: PairSpace.slot("play." + key, in: pair), pair: pair)
-        var all = mine
-        all[key] = value
-        d.set(all, forKey: "play.\(pair).mine")
+        change(pair) { own, _ in own[key] = value }
     }
 
     /// Обновляет ответы и возвращает свежие записи «Игр» (nil — не вышло), чтобы вкладка посчитала, где ждут тебя.
     @discardableResult
     static func refresh() async -> [PairSpace.Item]? {
         guard let pair, UUID(uuidString: pair) != nil,
-              let rows = try? await PairSpace.list("play", pair: pair), d.string(forKey: "pair") == pair else { return nil }
-        // Сервер отдаёт только 120 последних записей, поэтому старые ответы не стираем, а дополняем.
-        var own = mine, other = partner
-        for row in rows.reversed() where !row.detail.isEmpty {
-            if row.mine { own[row.detail] = row.title } else { other[row.detail] = row.title }
+              let fresh = try? await PairSpace.list("play", pair: pair, keepOld: false), d.string(forKey: "pair") == pair else { return nil }
+        let rows = PlayHistory.keep(fresh, pair: pair)
+        // Сервер отдаёт только последние записи, поэтому старые ответы не стираем, а дополняем.
+        // Свой ответ на телефоне свежее серверного: список мог прийти до того, как ушёл новый ответ.
+        change(pair) { own, other in
+            for row in rows.reversed() where !row.detail.isEmpty {
+                if row.mine { if own[row.detail] == nil { own[row.detail] = row.title } } else { other[row.detail] = row.title }
+            }
         }
-        d.set(own, forKey: "play.\(pair).mine")
-        d.set(other, forKey: "play.\(pair).partner")
         _ = adultUnlocked
-        // Моё «Мне есть 18» не видно среди последних записей — отправляем заново, чтобы партнёр его получил.
-        if own["adult"] == "yes", !rows.contains(where: { $0.mine && $0.detail == "adult" }) {
+        // Моё «Мне есть 18» не видно среди последних записей сервера — отправляем заново, чтобы партнёр его получил.
+        if mine["adult"] == "yes", !fresh.contains(where: { $0.mine && $0.detail == "adult" }) {
             try? await PairSpace.send("play_adult", title: "yes", detail: "adult",
                                       id: PairSpace.slot("play.adult", in: pair), pair: pair)
         }

@@ -53,9 +53,13 @@ struct GamesView: View {
             .navigationTitle("Игры")
             .task(id: store.pair) {
                 Games.checkOrder()
+                PlayHistory.check()
                 while !Task.isCancelled, store.pair != nil {
                     if let fresh = await Games.refresh() { rows = fresh }
-                    for c in Games.categories where Games.progress("q.\(c.id)", count: c.questions.count).both == c.questions.count {
+                    // Новый круг заводит один телефон (иначе два разных сброса прячут ответы) и не в открытом разделе,
+                    // чтобы последние ответы не пропадали на глазах.
+                    for c in Games.categories where Store.role != "girl" && c.id != category
+                        && Games.progress("q.\(c.id)", count: c.questions.count).both == c.questions.count {
                         try? await Games.reset("q.\(c.id)")
                     }
                     version += 1

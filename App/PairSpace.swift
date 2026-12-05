@@ -2,7 +2,7 @@ import CryptoKit
 import Foundation
 
 enum PairSpace {
-    struct Item: Decodable, Identifiable {
+    struct Item: Codable, Identifiable {
         let id: UUID
         let kind: String
         let name: String
@@ -59,10 +59,13 @@ enum PairSpace {
         return try await Cloud.call("pair_space_send", args)
     }
 
-    static func list(_ category: String? = nil, pair: String? = nil) async throws -> [Item] {
+    /// `keepOld`: для «Игр» подмешать записи, ушедшие за предел списка на сервере (см. `PlayHistory`).
+    static func list(_ category: String? = nil, pair: String? = nil, keepOld: Bool = true) async throws -> [Item] {
         var args = try credentials(pair)
         args["p_category"] = category as Any?
-        return try await Cloud.call("pair_space_list", args)
+        let rows: [Item] = try await Cloud.call("pair_space_list", args)
+        guard category == "play", keepOld, let code = (args["p_pair"] ?? nil) as? String else { return rows }
+        return PlayHistory.keep(rows, pair: code)
     }
 
     /// Записи одного вида с датой (detail = yyyy-MM-dd) в промежутке. Нужен supabase-v18.sql.
@@ -177,5 +180,48 @@ enum PairSpace {
         let id = UUID()
         Store.defaults.set(id.uuidString, forKey: storageKey)
         return id
+    }
+}
+
+/// Сервер отдаёт только последние 500 записей «Игр», и ответы на вопросы вытесняют из них ходы долгих партий
+/// (морской бой просил расставить корабли заново). Поэтому записи, ушедшие за предел, храним на телефоне.
+enum PlayHistory {
+    static let cap = 3000
+    private static let lock = NSLock()
+    private static var memory: (pair: String, rows: [PairSpace.Item])?
+
+    static func keep(_ fresh: [PairSpace.Item], pair: String) -> [PairSpace.Item] {
+        guard let oldest = fresh.map(\.created_ms).min() else { return fresh }
+        lock.lock(); defer { lock.unlock() }
+        let file = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("play-\(pair).json")
+        let kept: [PairSpace.Item]
+        if let memory, memory.pair == pair {
+            kept = memory.rows
+        } else {
+            kept = (try? JSONDecoder().decode([PairSpace.Item].self, from: Data(contentsOf: file))) ?? []
+        }
+        // Старше самой старой свежей записи и не в свежем списке — ушла за предел (новее — значит, удалена).
+        let ids = Set(fresh.map(\.id))
+        let old = kept.filter { $0.created_ms < oldest && !ids.contains($0.id) }
+        let all = Array((fresh + old).prefix(cap))
+        memory = (pair, all)
+        if all.map(\.id) != kept.map(\.id) { try? JSONEncoder().encode(all).write(to: file, options: .atomic) }
+        return all
+    }
+
+    /// Самопроверка: ушедшая за предел запись остаётся, удалённая из окна — пропадает.
+    static func check() {
+        func item(_ ms: Int64) -> PairSpace.Item {
+            PairSpace.Item(id: UUID(), kind: "play_xo", name: "", title: "", body: "", detail: "", created_ms: ms,
+                           visible_ms: ms, attachment: false, mine: true, checked: false)
+        }
+        let (a, b, c) = (item(1), item(5), item(9))
+        _ = keep([c, b, a], pair: "selftest")
+        let after = keep([item(10), c], pair: "selftest")  // a и b старше c — ушли за предел, остаются
+        assert(after.map(\.id).contains(a.id) && after.map(\.id).contains(b.id))
+        let deleted = keep([item(11), a], pair: "selftest")  // c новее a и пропала — удалена
+        assert(!deleted.map(\.id).contains(c.id))
+        memory = nil
     }
 }
