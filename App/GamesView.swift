@@ -229,7 +229,7 @@ struct GhostButtonStyle: ButtonStyle {
 
 /// Игра на вкладке: название, подсказка, иконка, группа, что ждёт тебя и экран игры.
 struct GameEntry {
-    enum Shelf { case about, turns, talk, act }  // раздел на вкладке или в комнате 18+
+    enum Shelf { case about, turns, talk, guess, tell, act }  // раздел на вкладке или в комнате 18+
     let title: String
     let subtitle: String
     let icon: String
@@ -253,27 +253,27 @@ func adultEntries() -> [GameEntry] {
                   status: .round("hotwho", count: Games.hotWho.count)) {
             AnyView(WhoGame(title: "Кто из нас — пикантно", list: Games.hotWho, kind: "hotwho"))
         },
-        GameEntry(title: "Угадай ответ — в постели", subtitle: "Как хорошо знаешь", icon: "questionmark.bubble.fill", group: .talk,
+        GameEntry(title: "Угадай ответ — в постели", subtitle: "Как хорошо знаешь", icon: "questionmark.bubble.fill", group: .guess,
                   status: .round("hotguess", count: Games.hotGuesses.count)) {
             AnyView(GuessGame(title: "Угадай ответ — в постели", list: Games.hotGuesses, kind: "hotguess"))
         },
         GameEntry(title: "Тайное совпадение", subtitle: "Видно только общее", icon: "eye.slash.fill", group: .talk,
                   status: .round("secret", count: AdultMore.secretWishes.count)) { AnyView(SecretGame()) },
-        GameEntry(title: "Вспомни", subtitle: "Ваши моменты", icon: "clock.arrow.circlepath", group: .talk,
+        GameEntry(title: "Вспомни", subtitle: "Ваши моменты", icon: "clock.arrow.circlepath", group: .tell,
                   status: .round("recall", count: AdultMore.recall.count)) { AnyView(RecallGame()) },
-        GameEntry(title: "Подробнее о фантазиях", subtitle: "Ответ текстом", icon: "cloud.moon.fill", group: .talk,
+        GameEntry(title: "Подробнее о фантазиях", subtitle: "Ответ текстом", icon: "cloud.moon.fill", group: .tell,
                   status: .round("dream", count: AdultMore.dreams.count)) { AnyView(DreamGame()) },
         GameEntry(title: "Это или то 18+", subtitle: "Выбор из двух", icon: "arrow.left.arrow.right.circle.fill", group: .talk,
                   status: .round("hottot", count: AdultQuiz.thisOrThat.count)) { AnyView(HotThisGame()) },
-        GameEntry(title: "Продолжи фразу", subtitle: "Допиши сам(а)", icon: "text.cursor", group: .talk,
+        GameEntry(title: "Продолжи фразу", subtitle: "Допиши сам(а)", icon: "text.cursor", group: .tell,
                   status: .round("phrase", count: AdultQuiz.phrases.count)) { AnyView(PhraseGame()) },
         GameEntry(title: "Блиц", subtitle: "5 секунд на ответ", icon: "bolt.heart.fill", group: .talk,
                   status: .blitz) { AnyView(BlitzGame()) },
-        GameEntry(title: "Ставки", subtitle: "Угадай или выполняй", icon: "suit.diamond.fill", group: .talk,
+        GameEntry(title: "Ставки", subtitle: "Угадай или выполняй", icon: "suit.diamond.fill", group: .guess,
                   status: .round("bet", count: AdultQuiz.bets.count)) { AnyView(BetGame()) },
         GameEntry(title: "Расставь по местам", subtitle: "Насколько похожи", icon: "list.number", group: .talk,
                   status: .round("rank", count: AdultQuiz.rankSets.count)) { AnyView(RankGame()) },
-        GameEntry(title: "Хочу чаще", subtitle: "О вашей близости", icon: "heart.text.square.fill", group: .talk,
+        GameEntry(title: "Хочу чаще", subtitle: "О вашей близости", icon: "heart.text.square.fill", group: .tell,
                   status: .round("more", count: AdultQuiz.more.count)) { AnyView(MoreOftenGame()) },
         GameEntry(title: "Сценарий ночи", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
                   status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
@@ -384,7 +384,7 @@ private struct AdultRoomCard: View {
                     .background(.white.opacity(0.08), in: Circle())
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Комната 18+").font(.title3.bold())
-                    Text("\(entries.count) игр только для вас двоих").font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                    Text(verbatim: "\(entries.count) \(Together.word(entries.count, "игра", "игры", "игр")) только для вас двоих").font(.subheadline).foregroundStyle(.white.opacity(0.7))
                 }
                 Spacer(minLength: 0)
                 if waiting > 0 { StatusBadge(status: .waiting(waiting)) }
@@ -400,7 +400,7 @@ private struct AdultRoomCard: View {
         .buttonStyle(.plain)
         .padding(.top, 6)
         .accessibilityElement(children: .combine)
-        .accessibilityLabel("Комната 18+, \(entries.count) игр" + (waiting > 0 ? ", ждут ответа: \(waiting)" : ""))
+        .accessibilityLabel("Комната 18+, \(entries.count) \(Together.word(entries.count, "игра", "игры", "игр"))" + (waiting > 0 ? ", ждут ответа: \(waiting)" : ""))
     }
 }
 
@@ -415,8 +415,17 @@ private struct AdultRoom: View {
                 let list = adultEntries()
                 Text("Только для вас двоих. Ответы партнёра откроются после твоих.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.7))
-                gameSection("Узнать друг друга", "sparkles")
+                let waiting = list.filter { $0.status?.needsYou == true }
+                if !waiting.isEmpty {
+                    gameSection("Ждут тебя", "bell.badge.fill")
+                    GameTiles(list: waiting)
+                }
+                gameSection("Быстрый выбор", "hand.tap.fill")
                 GameTiles(list: list.filter { $0.group == .talk })
+                gameSection("Угадай партнёра", "questionmark.bubble.fill")
+                GameTiles(list: list.filter { $0.group == .guess })
+                gameSection("Расскажи словами", "text.bubble.fill")
+                GameTiles(list: list.filter { $0.group == .tell })
                 gameSection("Действовать", "flame.fill")
                 GameTiles(list: list.filter { $0.group == .act })
             }
