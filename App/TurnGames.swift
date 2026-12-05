@@ -147,7 +147,7 @@ struct TicTacToeGame: View {
     @State private var error: String?
 
     var body: some View {
-        TurnScreen(title: "Крестики-нолики ❌⭕", rows: $rows, error: $error) {
+        TurnScreen(title: "Крестики-нолики", rows: $rows, error: $error) {
             GameHeader(title: "Крестики-нолики", subtitle: "Ходите по очереди со своих телефонов", icon: "number")
             let games = TurnPlay.games("play_xo", in: rows)
             let wins = games.map { g -> Bool? in XO.state(g, rows).winner.map { $0 == g.mine } }
@@ -222,7 +222,7 @@ struct QuizGame: View {
     @State private var writing = false
 
     var body: some View {
-        TurnScreen(title: "Викторина про нас 🧠", rows: $rows, error: $error) {
+        TurnScreen(title: "Викторина про нас", rows: $rows, error: $error) {
             GameHeader(title: "Викторина про нас", subtitle: "Вопрос о себе и 4 варианта", icon: "brain.head.profile")
             let qs = Quiz.questions(rows)
             // Мои очки — верные ответы на вопросы партнёра, и наоборот.
@@ -584,7 +584,7 @@ struct SeaBattleGame: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        TurnScreen(title: "Морской бой ⚓", rows: $rows, error: $error) {
+        TurnScreen(title: "Морской бой", rows: $rows, error: $error) {
             GameHeader(title: "Морской бой", subtitle: "Поле 10×10. Попал — стреляй ещё", icon: "scope")
             let cut = Games.cutoff("sea", rows)
             let old = rows.filter { $0.kind == "play_sea" && $0.created_ms > cut }.map { OldSea.state($0, rows) }

@@ -160,7 +160,7 @@ struct DiceGame: View {
             .padding()
         }
         .themed()
-        .navigationTitle("Кубики страсти 🎲")
+        .navigationTitle("Кубики страсти")
         .navigationBarTitleDisplayMode(.inline)
         .task(id: store.pair) {
             AdultPlay.checkDice()
@@ -210,7 +210,7 @@ struct WishMapGame: View {
     @State private var error: String?
 
     var body: some View {
-        GameScreen(title: "Карта желаний 🗺️", version: $version) {
+        GameScreen(title: "Карта желаний", version: $version) {
             let _ = version
             if !Games.adultUnlocked {
                 AdultGate()
@@ -274,7 +274,7 @@ struct EveningTaskGame: View {
     @State private var error: String?
 
     var body: some View {
-        GameScreen(title: "Задание на вечер 🔥", version: $version) {
+        GameScreen(title: "Задание на вечер", version: $version) {
             let _ = version
             if !Games.adultUnlocked {
                 AdultGate()

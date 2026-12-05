@@ -186,9 +186,9 @@ struct GamesView: View {
             GameEntry(title: "Правда или действие", subtitle: "Мило или жарко", icon: "flame.fill", group: .about) { AnyView(TruthDareGame()) },
             GameEntry(title: "Крестики-нолики", subtitle: "По очереди", icon: "number", group: .turns,
                       status: GameStatus.ticTacToe(rows)) { AnyView(TicTacToeGame()) },
-            GameEntry(title: "Морской бой ⚓", subtitle: "Поле 10×10", icon: "scope", group: .turns,
+            GameEntry(title: "Морской бой", subtitle: "Поле 10×10", icon: "scope", group: .turns,
                       status: GameStatus.seaBattle(rows)) { AnyView(SeaBattleGame()) },
-            GameEntry(title: "Угадай рисунок 🎨", subtitle: "Рисуй и угадывай", icon: "pencil.and.scribble", group: .turns,
+            GameEntry(title: "Угадай рисунок", subtitle: "Рисуй и угадывай", icon: "pencil.and.scribble", group: .turns,
                       status: GameStatus.sketch(rows)) { AnyView(SketchGame()) },
             GameEntry(title: "Викторина про нас", subtitle: "Вопросы о себе", icon: "brain.head.profile", group: .turns,
                       status: GameStatus.quiz(rows)) { AnyView(QuizGame()) },
@@ -240,25 +240,25 @@ struct GameEntry {
 /// 18+ игры. Статус считается по ответам, поэтому список нужен и вкладке, и комнате.
 func adultEntries() -> [GameEntry] {
     [
-        GameEntry(title: "Что выберешь? 🔥", subtitle: "Варианты ответа", icon: "flame.circle.fill", group: .talk,
+        GameEntry(title: "Что выберешь?", subtitle: "Варианты ответа", icon: "flame.circle.fill", group: .talk,
                   status: .round("hot", count: Games.hotPicks.count)) { AnyView(HotPickGame()) },
         GameEntry(title: "Да, нет, может быть", subtitle: "Фантазии", icon: "hand.thumbsup.fill", group: .talk,
                   status: .round("ynm", count: Games.fantasies.count)) { AnyView(YesNoMaybeGame()) },
-        GameEntry(title: "Я никогда не… 🔥", subtitle: "Было или нет", icon: "hand.raised.fill", group: .talk,
+        GameEntry(title: "Я никогда не…", subtitle: "Было или нет", icon: "hand.raised.fill", group: .talk,
                   status: .round("never", count: Games.never.count)) { AnyView(NeverGame()) },
         GameEntry(title: "Насколько хочешь?", subtitle: "Оценка 1–10", icon: "thermometer.high", group: .talk,
                   status: .round("rate", count: Games.rate.count)) { AnyView(RateGame()) },
-        GameEntry(title: "Кто из нас? 🔥", subtitle: "Пикантная версия", icon: "person.2.wave.2.fill", group: .talk,
+        GameEntry(title: "Кто из нас — пикантно", subtitle: "Голосуете оба", icon: "person.2.wave.2.fill", group: .talk,
                   status: .round("hotwho", count: Games.hotWho.count)) {
-            AnyView(WhoGame(title: "Кто из нас? 🔥", list: Games.hotWho, kind: "hotwho"))
+            AnyView(WhoGame(title: "Кто из нас — пикантно", list: Games.hotWho, kind: "hotwho"))
         },
-        GameEntry(title: "Угадай ответ 🔥", subtitle: "В постели", icon: "questionmark.bubble.fill", group: .talk,
+        GameEntry(title: "Угадай ответ — в постели", subtitle: "Как хорошо знаешь", icon: "questionmark.bubble.fill", group: .talk,
                   status: .round("hotguess", count: Games.hotGuesses.count)) {
-            AnyView(GuessGame(title: "Угадай ответ 🔥", list: Games.hotGuesses, kind: "hotguess"))
+            AnyView(GuessGame(title: "Угадай ответ — в постели", list: Games.hotGuesses, kind: "hotguess"))
         },
-        GameEntry(title: "Сценарий ночи 🌙", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
+        GameEntry(title: "Сценарий ночи", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
                   status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
-        GameEntry(title: "Кубики страсти 🎲", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },
+        GameEntry(title: "Кубики страсти", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },
         GameEntry(title: "Карта желаний", subtitle: "Где приятнее", icon: "map.fill", group: .act) { AnyView(WishMapGame()) },
         GameEntry(title: "Задание на вечер", subtitle: "Новое каждый день", icon: "moon.haze.fill", group: .act) { AnyView(EveningTaskGame()) },
     ]
@@ -569,7 +569,7 @@ private struct GuessCard: View {
 
 struct HotPickGame: View {
     var body: some View {
-        RoundGame(title: "Что выберешь? 🔥", subtitle: "Варианты ответа — увидишь выбор партнёра", icon: "flame.circle.fill",
+        RoundGame(title: "Что выберешь?", subtitle: "Варианты ответа — увидишь выбор партнёра", icon: "flame.circle.fill",
                   section: "hot", kind: "hot", count: Games.hotPicks.count, adult: true, matchTitle: "Вы выбрали одно и то же 🔥",
                   match: { n, m, p in m == p ? "\(Games.hotPicks[n].question) — \(Int(m).map { Games.hotPicks[n].options[$0] } ?? "")" : nil }) { n, mine, partner, send in
             let q = Games.hotPicks[n]
@@ -606,7 +606,7 @@ struct YesNoMaybeGame: View {
 
 struct NeverGame: View {
     var body: some View {
-        RoundGame(title: "Я никогда не… 🔥", subtitle: "Было или не было? Честно!", icon: "hand.raised.fill",
+        RoundGame(title: "Я никогда не…", subtitle: "Было или не было? Честно!", icon: "hand.raised.fill",
                   section: "never", kind: "never", count: Games.never.count, adult: true, matchTitle: "Было у вас обоих 😏",
                   match: { n, m, p in m == "yes" && p == "yes" ? Games.never[n] : nil }) { n, mine, partner, send in
             Text(Games.never[n] + "…").font(.title3.bold()).multilineTextAlignment(.center)
@@ -624,7 +624,7 @@ struct NeverGame: View {
 
 struct RateGame: View {
     var body: some View {
-        RoundGame(title: "Насколько хочешь? 🌡️", subtitle: "Оцени от 1 до 10", icon: "thermometer.high",
+        RoundGame(title: "Насколько хочешь?", subtitle: "Оцени от 1 до 10", icon: "thermometer.high",
                   section: "rate", kind: "rate", count: Games.rate.count, adult: true, matchTitle: "Вы оба хотите (8+) 🔥",
                   match: { n, m, p in (Int(m) ?? 0) >= 8 && (Int(p) ?? 0) >= 8 ? "\(Games.rate[n]) — \(m) и \(p)" : nil }) { n, mine, partner, send in
             Text(Games.rate[n]).font(.title3.bold()).multilineTextAlignment(.center)
@@ -643,7 +643,7 @@ struct RateGame: View {
 
 struct NightGame: View {
     var body: some View {
-        RoundGame(title: "Сценарий ночи 🌙", subtitle: "Собери ночь — совпадения станут общим планом", icon: "moon.stars.fill",
+        RoundGame(title: "Сценарий ночи", subtitle: "Собери ночь — совпадения станут общим планом", icon: "moon.stars.fill",
                   section: "night", kind: "night", count: Games.night.count, adult: true, matchTitle: "Ваш общий сценарий 🔥",
                   match: { n, m, p in m == p ? "\(Games.night[n].0) \(Int(m).map { Games.night[n].1[$0] } ?? "")" : nil }) { n, mine, partner, send in
             let step = Games.night[n]
