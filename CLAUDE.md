@@ -43,6 +43,7 @@ SwiftUI-приложение (iOS 17) + WidgetKit для пары (Влад и �
 6. Воспоминания и планы (вкладка «Память») — v14.
 
 ## Текущее состояние (2026-12-05)
+**v24 собрана, ждёт проверки** (ветка `codex/together-v24`, https://github.com/skychikk/together/actions/runs/47489832618), по выбору Влада («всё, кроме ролевых карточек»), `App/AdultMore.swift`: «Тайное совпадение» (`secret.<n>`, виден только общий «Хочу»), «Вспомни» (`recall.<n>`) и «Подробнее о фантазиях» (`dream.<n>`) — ответы текстом (`TextAnswerCard`, ≤300), «Горячо — холодно» (`play_hotcold` title = зона, `play_hcguess` body = id раунда, силуэт `BodyMap`), «Купоны» (`play_coupon`, `play_couponuse` body = id), «Тизер дня» (`feel_tease`, баннер в `Feelings.refresh`), «Таймер» (локально). +50 «Я никогда не…» (90), +30 «Насколько хочешь?» (60). `TurnScreen`/`act` больше не private. `Oops.text` показывает свои тексты `Cloud.Failure` (кроме «Сервер ответил…»). Влад предложил ещё игр — варианты для v25 даны, ждём выбора.
 **Последняя проверенная сборка: v23** (ветка `codex/together-v23`, https://github.com/skychikk/together/actions/runs/47487864952; Влад 2026-12-05: «Всё работает», `main` = v23) = v22 + правки по `/impeccable critique` вкладки «Игры» (22/40, `.impeccable/critique/`), PRODUCT.md:
 - `App/GameStatus.swift`: значки на плитках и блок «Ждут тебя» (твой ход, ждут ответа, прогресс); «Продолжить» (последняя игра по названию, `games.last`).
 - Игры по группам «Друг о друге» / «По очереди»; 18+ — отдельная тёмная «Комната 18+» (`AdultRoom`, `adultEntries()`: группы talk/act).
