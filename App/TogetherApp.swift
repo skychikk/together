@@ -166,6 +166,9 @@ struct CounterView: View {
                     VStack(spacing: 18) {
                         CoupleHeader().padding(.top, 4)
                         counterCard
+                        if let start = store.startDate, let title = Together.todayMilestone(from: start) {
+                            MilestoneCard(title: title)
+                        }
                         if store.pair != nil {
                             TodayStrip()
                             thoughtButton
@@ -1080,5 +1083,24 @@ private struct StartDateSheet: View {
             .onAppear { day = store.startDate ?? .now }
         }
         .presentationDetents([.large])
+    }
+}
+
+/// Праздничная карточка в круглый день: 100, 200… дней, годовщина, месяцы первого года (v29).
+private struct MilestoneCard: View {
+    let title: String
+    @State private var bounce = false
+
+    var body: some View {
+        VStack(spacing: 6) {
+            Text("🎉").font(.system(size: 44))
+                .scaleEffect(bounce ? 1 : 0.7)
+            Text("Сегодня \(title)!").font(.title3.bold()).multilineTextAlignment(.center)
+            Text("Поздравьте друг друга — отправьте нежность или записку 💌")
+                .font(.subheadline).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+        .frame(maxWidth: .infinity)
+        .card()
+        .onAppear { withAnimation(.spring(duration: 0.6, bounce: 0.5)) { bounce = true } }
     }
 }

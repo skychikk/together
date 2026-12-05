@@ -79,6 +79,7 @@ struct OurHub: View {
                         tile("Челлендж 30 дней", "Задание на каждый день", "checkmark.seal.fill") { ChallengeView() }
                         tile("Список подарков", "Желания и тайные «куплю»", "gift.fill") { GiftsView() }
                         tile("Наш плейлист", "Песни про нас", "music.note.list") { PlaylistView() }
+                        tile("Договорённости", "Что мы обещаем друг другу", "hand.raised.fingers.spread.fill") { PromisesView() }
                     }
                 }
             }
@@ -660,6 +661,69 @@ private struct AddSongSheet: View {
             CardSection("Почему она про нас?") { TextField("Например: играла на нашем первом свидании", text: $why, axis: .vertical).lineLimit(2...4).cuteInput() }
             CardSection("Ссылка (по желанию)") {
                 TextField("Ссылка на Яндекс Музыку, Spotify, YouTube…", text: $link).cuteInput().keyboardType(.URL).textInputAutocapitalization(.never)
+            }
+        }
+    }
+}
+
+// MARK: - Договорённости (v29)
+
+/// `plan_promise`: обещания друг другу. Отметку «Держим» ставят оба, удаляет автор.
+struct PromisesView: View {
+    @State private var items: [PairSpace.Item] = []
+    @State private var error: String?
+    @State private var adding = false
+
+    var body: some View {
+        OurScreen(title: "Договорённости", category: "plan", items: $items, error: $error) {
+            let promises = items.filter { $0.kind == "plan_promise" }.sorted { $0.created_ms > $1.created_ms }
+            GameHeader(title: "Наши договорённости", subtitle: "Что мы обещаем друг другу. Отмечайте, что держите", icon: "hand.raised.fingers.spread.fill")
+            addButton("Новая договорённость") { adding = true }
+            if promises.isEmpty {
+                EmptyState(icon: "hand.raised.fill", text: "Например: «Не ложимся спать в ссоре» или «Свидание раз в неделю» 💞")
+            }
+            ForEach(promises) { promise in
+                HStack(alignment: .top, spacing: 12) {
+                    Button {
+                        run("plan", $items, $error) { try await PairSpace.update(promise, checked: !promise.checked, pair: try Ours.pair) }
+                    } label: {
+                        Image(systemName: promise.checked ? "checkmark.circle.fill" : "circle")
+                            .font(.title2).foregroundStyle(Color.love)
+                            .frame(width: 44, height: 44)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(promise.checked ? "Держим" : "Отметить: держим")
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(verbatim: promise.title).font(.headline)
+                        Text(verbatim: "\(Ours.who(promise)) · \(promise.checked ? "держим ✓" : "пока не отмечено")")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .card()
+                .contextMenu {
+                    if promise.mine {
+                        Button("Удалить", systemImage: "trash", role: .destructive) {
+                            run("plan", $items, $error) { try await Ours.delete(promise) }
+                        }
+                    }
+                }
+            }
+        }
+        .sheet(isPresented: $adding, onDismiss: { Task { if let fresh = await Ours.list("plan") { items = fresh } } }) { AddPromiseSheet() }
+    }
+}
+
+private struct AddPromiseSheet: View {
+    @State private var text = ""
+
+    var body: some View {
+        FormSheet(title: "Договорённость", ready: !trimmed(text).isEmpty, save: {
+            try await Ours.send("plan_promise", title: trimmed(text))
+        }) {
+            CardSection("Мы договорились…") {
+                TextField("Например: обнимаемся перед сном", text: $text, axis: .vertical).lineLimit(2...4).cuteInput()
             }
         }
     }

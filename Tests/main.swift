@@ -27,4 +27,10 @@ assert(a2.daysLeft == 0 && a2.years == 1, "\(a2)")
 let a3 = Together.nextAnniversary(of: d(2026, 1, 1), now: d(2025, 12, 20), cal: cal)
 assert(a3.daysLeft == 12 && a3.years == 0, "\(a3)")
 
+assert(Together.todayMilestone(from: d(2024, 1, 15), now: d(2024, 4, 24), cal: cal) == "100 дней вместе")
+assert(Together.todayMilestone(from: d(2024, 1, 15), now: d(2025, 1, 15), cal: cal) == "1 год вместе")
+assert(Together.todayMilestone(from: d(2024, 1, 15), now: d(2024, 3, 15), cal: cal) == "2 месяца вместе")
+assert(Together.todayMilestone(from: d(2024, 1, 15), now: d(2024, 3, 16), cal: cal) == nil)
+assert(Together.todayMilestone(from: d(2024, 1, 15), now: d(2024, 1, 15), cal: cal) == nil)
+
 print("Counter math OK")

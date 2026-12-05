@@ -102,7 +102,11 @@ enum Inbox {
             add(item, "gift.fill", "Новое желание в подарках: \(item.title)", tab: 3)
         }
         for item in pl where !item.mine && item.kind.hasPrefix("plan_") {
-            add(item, "checklist", "Новый план: \(item.title)", tab: 3)
+            if item.kind == "plan_promise" {
+                add(item, "hand.raised.fingers.spread.fill", "Новая договорённость: \(item.title)", tab: 3)
+            } else {
+                add(item, "checklist", "Новый план: \(item.title)", tab: 3)
+            }
         }
         let day = Store.key(.now)
         if a.contains(where: { $0.from_role == Thoughts.partnerRole && !($0.body ?? "").isEmpty }) {

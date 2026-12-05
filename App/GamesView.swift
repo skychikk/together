@@ -54,6 +54,7 @@ struct GamesView: View {
             .task(id: store.pair) {
                 Games.checkOrder()
                 PlayHistory.check()
+                MoreGames.check()
                 while !Task.isCancelled, store.pair != nil {
                     if let fresh = await Games.refresh() { rows = fresh }
                     // Новый круг заводит один телефон (иначе два разных сброса прячут ответы) и не в открытом разделе,
@@ -190,6 +191,9 @@ struct GamesView: View {
             GameEntry(title: "Это или то", subtitle: "Быстрый выбор", icon: "arrow.left.arrow.right", group: .about,
                       status: .round("tot", count: Games.thisOrThat.count)) { AnyView(ThisOrThatGame()) },
             GameEntry(title: "Правда или действие", subtitle: "Мило или жарко", icon: "flame.fill", group: .about) { AnyView(TruthDareGame()) },
+            GameEntry(title: "Ассоциации", subtitle: "Совпадёте ли?", icon: "link", group: .about,
+                      status: .round("assoc", count: MoreGames.words.count)) { AnyView(AssociationGame()) },
+            GameEntry(title: "Крокодил", subtitle: "Рядом: покажи жестами", icon: "figure.wave", group: .turns) { AnyView(CrocodileGame()) },
             GameEntry(title: "Крестики-нолики", subtitle: "По очереди", icon: "number", group: .turns,
                       status: GameStatus.ticTacToe(rows)) { AnyView(TicTacToeGame()) },
             GameEntry(title: "Морской бой", subtitle: "Поле 10×10", icon: "scope", group: .turns,
@@ -283,6 +287,11 @@ func adultEntries(rows: [PairSpace.Item] = []) -> [GameEntry] {
                   status: .round("rank", count: AdultQuiz.rankSets.count)) { AnyView(RankGame()) },
         GameEntry(title: "Хочу чаще", subtitle: "О вашей близости", icon: "heart.text.square.fill", group: .tell,
                   status: .round("more", count: AdultQuiz.more.count)) { AnyView(MoreOftenGame()) },
+        GameEntry(title: "Без стеснения 🔥🔥", subtitle: "Очень откровенно", icon: "flame.fill", group: .tell,
+                  status: Games.mine["wild.ready"] == "yes" && Games.partner["wild.ready"] == "yes"
+                      ? .round("wild", count: MoreGames.wild.count) : nil) { AnyView(WildGame()) },
+        GameEntry(title: "Раздевающий квиз", subtitle: "Рядом: ошибся — снимай", icon: "tshirt.fill", group: .guess) { AnyView(StripQuizGame()) },
+        GameEntry(title: "Горячая записка", subtitle: "Допиши и отправь", icon: "envelope.badge.fill", group: .act) { AnyView(HotNoteGame()) },
         GameEntry(title: "Сценарий ночи", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
                   status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
         GameEntry(title: "Кубики страсти", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },

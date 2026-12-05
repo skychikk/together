@@ -41,6 +41,16 @@ enum Together {
             : ("\(hundred) дней вместе", toHundred)
     }
 
+    /// Круглая дата сегодня: каждые 100 дней, годовщина, первые 11 месяцев. Иначе nil.
+    static func todayMilestone(from start: Date, now: Date = .now, cal: Calendar = .current) -> String? {
+        let p = parts(from: start, to: now, cal: cal)
+        guard p.total > 0 else { return nil }
+        if p.months == 0 && p.days == 0 && p.years > 0 { return "\(p.years) \(word(p.years, "год", "года", "лет")) вместе" }
+        if p.total % 100 == 0 { return "\(p.total) дней вместе" }
+        if p.years == 0 && p.days == 0 && p.months > 0 { return "\(p.months) \(word(p.months, "месяц", "месяца", "месяцев")) вместе" }
+        return nil
+    }
+
     /// Ближайшая годовщина важной даты: сколько дней до неё (сегодня — 0) и сколько лет исполнится.
     /// Если дата ещё впереди — дни до неё самой и 0 лет.
     static func nextAnniversary(of day: Date, now: Date = .now, cal: Calendar = .current) -> (daysLeft: Int, years: Int) {
