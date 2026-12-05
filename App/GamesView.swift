@@ -55,6 +55,7 @@ struct GamesView: View {
                 Games.checkOrder()
                 PlayHistory.check()
                 MoreGames.check()
+                NightGames.check()
                 while !Task.isCancelled, store.pair != nil {
                     if let fresh = await Games.refresh() { rows = fresh }
                     // Новый круг заводит один телефон (иначе два разных сброса прячут ответы) и не в открытом разделе,
@@ -292,6 +293,13 @@ func adultEntries(rows: [PairSpace.Item] = []) -> [GameEntry] {
                       ? .round("wild", count: MoreGames.wild.count) : nil) { AnyView(WildGame()) },
         GameEntry(title: "Раздевающий квиз", subtitle: "Рядом: ошибся — снимай", icon: "tshirt.fill", group: .guess) { AnyView(StripQuizGame()) },
         GameEntry(title: "Горячая записка", subtitle: "Допиши и отправь", icon: "envelope.badge.fill", group: .act) { AnyView(HotNoteGame()) },
+        GameEntry(title: "Позиция дня", subtitle: "Каждый день новая", icon: "figure.2", group: .act) { AnyView(PoseGame()) },
+        GameEntry(title: "Аукцион желаний", subtitle: "100 монет на желания", icon: "dollarsign.circle.fill", group: .guess,
+                  status: .keys([Games.key("auction", 0)])) { AnyView(AuctionGame()) },
+        GameEntry(title: "15 минут власти", subtitle: "Рядом: приказы и таймер", icon: "crown.fill", group: .act) { AnyView(PowerGame()) },
+        GameEntry(title: "Тайная миссия", subtitle: "Задание на день", icon: "theatermasks.fill", group: .guess,
+                  status: .keys(["missionguess.\(Store.key(.now))"])) { AnyView(MissionGame()) },
+        GameEntry(title: "Колода ночи", subtitle: "Рядом: 30 карт", icon: "rectangle.stack.fill", group: .act) { AnyView(DeckGame()) },
         GameEntry(title: "Сценарий ночи", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
                   status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
         GameEntry(title: "Кубики страсти", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },
