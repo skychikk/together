@@ -10,6 +10,7 @@ struct GamesView: View {
     @State private var version = 0
     @State private var busy = false
     @State private var error: String?
+    @State private var rows: [PairSpace.Item] = []
 
     var body: some View {
         NavigationStack {
@@ -19,6 +20,11 @@ struct GamesView: View {
                         PairInvite()
                     } else {
                         let _ = version
+                        let waiting = (games + (Games.adultUnlocked ? adultGames : [])).filter { $0.status?.needsYou == true }
+                        if !waiting.isEmpty {
+                            sectionTitle("Ждут тебя", "bell.badge.fill")
+                            tiles(waiting)
+                        }
                         chips
                         if Games.categories.first(where: { $0.id == category })?.adult == true && !Games.adultUnlocked {
                             adultLock
@@ -26,34 +32,10 @@ struct GamesView: View {
                             questionCard
                         }
                         sectionTitle("Игры вдвоём", "gamecontroller.fill")
-                        LazyVGrid(columns: grid, spacing: 10) {
-                            gameTile("Кто из нас?", "Голосуете оба", "person.2.fill") { WhoGame() }
-                            gameTile("Правда или действие", "Мило или жарко", "flame.fill") { TruthDareGame() }
-                            gameTile("Угадай ответ", "Как хорошо знаешь", "questionmark.bubble.fill") { GuessGame() }
-                            gameTile("Это или то", "Быстрый выбор", "arrow.left.arrow.right") { ThisOrThatGame() }
-                            gameTile("Угадай рисунок 🎨", "Рисуй и угадывай", "pencil.and.scribble") { SketchGame() }
-                            gameTile("Крестики-нолики", "По очереди", "number") { TicTacToeGame() }
-                            gameTile("Викторина про нас", "Вопросы о себе", "brain.head.profile") { QuizGame() }
-                            gameTile("Морской бой ⚓", "Поле 8×8", "scope") { SeaBattleGame() }
-                        }
+                        tiles(games)
                         if Games.adultUnlocked {
                             sectionTitle("18+ 🔥", "flame.circle.fill")
-                            LazyVGrid(columns: grid, spacing: 10) {
-                                gameTile("Что выберешь? 🔥", "Варианты ответа", "flame.circle.fill") { HotPickGame() }
-                                gameTile("Да, нет, может быть", "Фантазии", "hand.thumbsup.fill") { YesNoMaybeGame() }
-                                gameTile("Я никогда не… 🔥", "Было или нет", "hand.raised.fill") { NeverGame() }
-                                gameTile("Насколько хочешь?", "Оценка 1–10", "thermometer.high") { RateGame() }
-                                gameTile("Сценарий ночи 🌙", "Соберите ночь", "moon.stars.fill") { NightGame() }
-                                gameTile("Кубики страсти 🎲", "Действие + место", "dice.fill") { DiceGame() }
-                                gameTile("Карта желаний", "Где приятнее", "map.fill") { WishMapGame() }
-                                gameTile("Задание на вечер", "Новое каждый день", "moon.haze.fill") { EveningTaskGame() }
-                                gameTile("Кто из нас? 🔥", "Пикантная версия", "person.2.wave.2.fill") {
-                                    WhoGame(title: "Кто из нас? 🔥", list: Games.hotWho, kind: "hotwho")
-                                }
-                                gameTile("Угадай ответ 🔥", "В постели", "questionmark.bubble.fill") {
-                                    GuessGame(title: "Угадай ответ 🔥", list: Games.hotGuesses, kind: "hotguess")
-                                }
-                            }
+                            tiles(adultGames)
                         }
                         if !Games.adultUnlocked && category != "adult" { adultLock }
                     }
@@ -65,7 +47,7 @@ struct GamesView: View {
             .task(id: store.pair) {
                 Games.checkOrder()
                 while !Task.isCancelled, store.pair != nil {
-                    await Games.refresh()
+                    if let fresh = await Games.refresh() { rows = fresh }
                     for c in Games.categories where Games.progress("q.\(c.id)", count: c.questions.count).both == c.questions.count {
                         try? await Games.reset("q.\(c.id)")
                     }
@@ -190,23 +172,89 @@ struct GamesView: View {
             .frame(maxWidth: .infinity, alignment: .leading).padding(.top, 6)
     }
 
-    /// Плитка игры: у всех одна высота, иконка в кружке.
-    private func gameTile<Destination: View>(_ title: String, _ subtitle: String, _ icon: String,
-                                             @ViewBuilder destination: @escaping () -> Destination) -> some View {
-        NavigationLink { destination() } label: {
+    /// Игра на вкладке: название, подсказка, иконка, что ждёт тебя и экран игры.
+    private struct Entry {
+        let title: String
+        let subtitle: String
+        let icon: String
+        var status: GameStatus?
+        let screen: () -> AnyView
+    }
+
+    private var games: [Entry] {
+        [
+            Entry(title: "Кто из нас?", subtitle: "Голосуете оба", icon: "person.2.fill",
+                  status: .round("who", count: Games.who.count)) { AnyView(WhoGame()) },
+            Entry(title: "Правда или действие", subtitle: "Мило или жарко", icon: "flame.fill") { AnyView(TruthDareGame()) },
+            Entry(title: "Угадай ответ", subtitle: "Как хорошо знаешь", icon: "questionmark.bubble.fill",
+                  status: .round("guess", count: Games.guesses.count)) { AnyView(GuessGame()) },
+            Entry(title: "Это или то", subtitle: "Быстрый выбор", icon: "arrow.left.arrow.right",
+                  status: .round("tot", count: Games.thisOrThat.count)) { AnyView(ThisOrThatGame()) },
+            Entry(title: "Угадай рисунок 🎨", subtitle: "Рисуй и угадывай", icon: "pencil.and.scribble",
+                  status: GameStatus.sketch(rows)) { AnyView(SketchGame()) },
+            Entry(title: "Крестики-нолики", subtitle: "По очереди", icon: "number",
+                  status: GameStatus.ticTacToe(rows)) { AnyView(TicTacToeGame()) },
+            Entry(title: "Викторина про нас", subtitle: "Вопросы о себе", icon: "brain.head.profile",
+                  status: GameStatus.quiz(rows)) { AnyView(QuizGame()) },
+            Entry(title: "Морской бой ⚓", subtitle: "Поле 10×10", icon: "scope",
+                  status: GameStatus.seaBattle(rows)) { AnyView(SeaBattleGame()) },
+        ]
+    }
+
+    private var adultGames: [Entry] {
+        [
+            Entry(title: "Что выберешь? 🔥", subtitle: "Варианты ответа", icon: "flame.circle.fill",
+                  status: .round("hot", count: Games.hotPicks.count)) { AnyView(HotPickGame()) },
+            Entry(title: "Да, нет, может быть", subtitle: "Фантазии", icon: "hand.thumbsup.fill",
+                  status: .round("ynm", count: Games.fantasies.count)) { AnyView(YesNoMaybeGame()) },
+            Entry(title: "Я никогда не… 🔥", subtitle: "Было или нет", icon: "hand.raised.fill",
+                  status: .round("never", count: Games.never.count)) { AnyView(NeverGame()) },
+            Entry(title: "Насколько хочешь?", subtitle: "Оценка 1–10", icon: "thermometer.high",
+                  status: .round("rate", count: Games.rate.count)) { AnyView(RateGame()) },
+            Entry(title: "Сценарий ночи 🌙", subtitle: "Соберите ночь", icon: "moon.stars.fill",
+                  status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
+            Entry(title: "Кубики страсти 🎲", subtitle: "Действие + место", icon: "dice.fill") { AnyView(DiceGame()) },
+            Entry(title: "Карта желаний", subtitle: "Где приятнее", icon: "map.fill") { AnyView(WishMapGame()) },
+            Entry(title: "Задание на вечер", subtitle: "Новое каждый день", icon: "moon.haze.fill") { AnyView(EveningTaskGame()) },
+            Entry(title: "Кто из нас? 🔥", subtitle: "Пикантная версия", icon: "person.2.wave.2.fill",
+                  status: .round("hotwho", count: Games.hotWho.count)) {
+                AnyView(WhoGame(title: "Кто из нас? 🔥", list: Games.hotWho, kind: "hotwho"))
+            },
+            Entry(title: "Угадай ответ 🔥", subtitle: "В постели", icon: "questionmark.bubble.fill",
+                  status: .round("hotguess", count: Games.hotGuesses.count)) {
+                AnyView(GuessGame(title: "Угадай ответ 🔥", list: Games.hotGuesses, kind: "hotguess"))
+            },
+        ]
+    }
+
+    private func tiles(_ list: [Entry]) -> some View {
+        LazyVGrid(columns: grid, spacing: 10) {
+            ForEach(list, id: \.title) { entry in gameTile(entry) }
+        }
+    }
+
+    /// Плитка игры: у всех одна высота, иконка в кружке, справа значок «что ждёт тебя».
+    private func gameTile(_ entry: Entry) -> some View {
+        NavigationLink { entry.screen() } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: icon).font(.title3.weight(.semibold)).foregroundStyle(.white)
-                    .frame(width: 40, height: 40)
-                    .background(Theme.current.gradient, in: Circle())
+                HStack(alignment: .top, spacing: 4) {
+                    Image(systemName: entry.icon).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                        .frame(width: 40, height: 40)
+                        .background(Theme.current.gradient, in: Circle())
+                    Spacer(minLength: 0)
+                    if let status = entry.status { StatusBadge(status: status) }
+                }
                 Spacer(minLength: 0)
-                Text(title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+                Text(entry.title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
                     .multilineTextAlignment(.leading)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(height: 118)
         }
         .buttonStyle(CuteButtonStyle())
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel([entry.title, entry.subtitle, entry.status?.label].compactMap { $0 }.joined(separator: ", "))
     }
 
     private func send(_ kind: String, _ key: String, _ value: String, done: @escaping () -> Void) {

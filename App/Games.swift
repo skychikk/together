@@ -611,9 +611,11 @@ enum Games {
         d.set(all, forKey: "play.\(pair).mine")
     }
 
-    static func refresh() async {
+    /// Обновляет ответы и возвращает свежие записи «Игр» (nil — не вышло), чтобы вкладка посчитала, где ждут тебя.
+    @discardableResult
+    static func refresh() async -> [PairSpace.Item]? {
         guard let pair, UUID(uuidString: pair) != nil,
-              let rows = try? await PairSpace.list("play", pair: pair), d.string(forKey: "pair") == pair else { return }
+              let rows = try? await PairSpace.list("play", pair: pair), d.string(forKey: "pair") == pair else { return nil }
         // Сервер отдаёт только 120 последних записей, поэтому старые ответы не стираем, а дополняем.
         var own = mine, other = partner
         for row in rows.reversed() where !row.detail.isEmpty {
@@ -627,6 +629,7 @@ enum Games {
             try? await PairSpace.send("play_adult", title: "yes", detail: "adult",
                                       id: PairSpace.slot("play.adult", in: pair), pair: pair)
         }
+        return rows
     }
 }
 
