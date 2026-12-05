@@ -49,6 +49,7 @@ enum Inbox {
         }
         for item in f where !item.mine {
             if item.kind == "feel_compliment" { add(item, "heart.text.square.fill", "Комплимент: «\(item.title)»", tab: 1) }
+            if item.kind == "feel_tease" { add(item, "sparkles", "Тизер: «\(item.title)»", tab: 2) }
             if item.kind == "feel_support" { add(item, "hands.and.sparkles.fill", "\(who(item)) просит поддержки 🫂", tab: 1) }
         }
         // Ответы в играх не раскрываем: только факт ответа.
@@ -61,6 +62,10 @@ enum Inbox {
             case "play_xo": add(item, "number", "\(who(item)) зовёт в крестики-нолики", tab: 2)
             case "play_sea", "play_seax": add(item, "scope", "\(who(item)) зовёт в морской бой", tab: 2)
             case "play_quiz": add(item, "brain.head.profile", "Новый вопрос викторины: «\(item.title)»", tab: 2)
+            case "play_hotcold": add(item, "thermometer.sun.fill", "\(who(item)) загадал(а) место — найди!", tab: 2)
+            case "play_hcguess": add(item, "thermometer.sun.fill", "\(who(item)) ищет загаданное место", tab: 2)
+            case "play_coupon": add(item, "ticket.fill", "\(who(item)) подарил(а) купон: «\(item.title)»", tab: 2)
+            case "play_couponuse": add(item, "ticket.fill", "\(who(item)) хочет погасить купон 😏", tab: 2)
             case "play_dice": add(item, "dice.fill", "\(who(item)) бросил(а) кубики: \(item.title)", tab: 2)
             case "play_xomove", "play_seaboard", "play_seashot", "play_seaxboard", "play_seaxshot", "play_quizans", "play_round": break
             case "play_verdict": add(item, "checkmark.seal.fill", item.title == "yes" ? "Рисунок угадан верно ✅" : "Ответ к рисунку неверный ❌", tab: 2)

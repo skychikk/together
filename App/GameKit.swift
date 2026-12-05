@@ -164,7 +164,7 @@ struct RoundGame<Card: View>: View {
                             .font(.caption.weight(.heavy)).foregroundStyle(.secondary)
                         card(n, Games.mine[key], Games.partner[key]) { value in send(key, value) }
                         if Games.mine[key] != nil {
-                            Text("Ответ можно изменить — просто выбери другой.").font(.caption2).foregroundStyle(.secondary)
+                            Text("Ответ можно изменить.").font(.caption2).foregroundStyle(.secondary)
                         }
                     }
                     .frame(maxWidth: .infinity)

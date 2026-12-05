@@ -39,7 +39,7 @@ enum TurnPlay {
 }
 
 /// Общий каркас: список записей «Игр» обновляется раз в 3 секунды, пока экран открыт.
-private struct TurnScreen<Content: View>: View {
+struct TurnScreen<Content: View>: View {
     let title: String
     @Binding var rows: [PairSpace.Item]
     @Binding var error: String?
@@ -68,7 +68,7 @@ private struct TurnScreen<Content: View>: View {
 }
 
 /// Отправить ход и сразу перечитать список.
-@MainActor private func act(_ rows: Binding<[PairSpace.Item]>, _ failure: Binding<String?>, _ action: @escaping () async throws -> Void) {
+@MainActor func act(_ rows: Binding<[PairSpace.Item]>, _ failure: Binding<String?>, _ action: @escaping () async throws -> Void) {
     Task {
         do {
             try await action()

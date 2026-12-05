@@ -257,11 +257,21 @@ func adultEntries() -> [GameEntry] {
                   status: .round("hotguess", count: Games.hotGuesses.count)) {
             AnyView(GuessGame(title: "Угадай ответ — в постели", list: Games.hotGuesses, kind: "hotguess"))
         },
+        GameEntry(title: "Тайное совпадение", subtitle: "Видно только общее", icon: "eye.slash.fill", group: .talk,
+                  status: .round("secret", count: AdultMore.secretWishes.count)) { AnyView(SecretGame()) },
+        GameEntry(title: "Вспомни", subtitle: "Ваши моменты", icon: "clock.arrow.circlepath", group: .talk,
+                  status: .round("recall", count: AdultMore.recall.count)) { AnyView(RecallGame()) },
+        GameEntry(title: "Подробнее о фантазиях", subtitle: "Ответ текстом", icon: "cloud.moon.fill", group: .talk,
+                  status: .round("dream", count: AdultMore.dreams.count)) { AnyView(DreamGame()) },
         GameEntry(title: "Сценарий ночи", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
                   status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
         GameEntry(title: "Кубики страсти", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },
         GameEntry(title: "Карта желаний", subtitle: "Где приятнее", icon: "map.fill", group: .act) { AnyView(WishMapGame()) },
         GameEntry(title: "Задание на вечер", subtitle: "Новое каждый день", icon: "moon.haze.fill", group: .act) { AnyView(EveningTaskGame()) },
+        GameEntry(title: "Горячо — холодно", subtitle: "Найди место", icon: "thermometer.sun.fill", group: .act) { AnyView(HotColdGame()) },
+        GameEntry(title: "Купоны", subtitle: "Подари и погаси", icon: "ticket.fill", group: .act) { AnyView(CouponGame()) },
+        GameEntry(title: "Тизер дня", subtitle: "Намёк на вечер", icon: "sparkles", group: .act) { AnyView(TeaseGame()) },
+        GameEntry(title: "Таймер", subtitle: "Задание на время", icon: "timer", group: .act) { AnyView(TimerGame()) },
     ]
 }
 
@@ -445,6 +455,8 @@ enum Oops {
     @MainActor static var retry: (() -> Void)?
 
     static func text(_ error: Error) -> String {
+        // Свои понятные подсказки («Сначала подключитесь…») показываем как есть, техническое — нет.
+        if let failure = error as? Cloud.Failure, let text = failure.errorDescription, !text.hasPrefix("Сервер ответил") { return text }
         switch (error as? URLError)?.code {
         case .notConnectedToInternet?, .networkConnectionLost?, .dataNotAllowed?:
             return "Нет интернета. Проверь Wi-Fi или мобильную сеть и попробуй ещё раз."

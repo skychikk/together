@@ -76,6 +76,8 @@ extension Feelings {
             case "feel_compliment":
                 d.set(item.title, forKey: "feel.compliment.partner")
                 if fresh(item, "feel.compliment.seen") { alert = Alert(text: "💌 \(Thoughts.pronoun): «\(item.title)»", strong: false) }
+            case "feel_tease":
+                if fresh(item, "feel.tease.seen") { alert = Alert(text: "😏 \(Thoughts.pronoun): «\(item.title)»", strong: false) }
             case "feel_support":
                 if fresh(item, "feel.support.seen") {
                     alert = Alert(text: "🫂 \(Thoughts.pronoun) просит поддержки", strong: true)
