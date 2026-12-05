@@ -74,7 +74,10 @@ private struct TurnScreen<Content: View>: View {
             try await action()
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
             if let fresh = await TurnPlay.rows() { rows.wrappedValue = fresh }
-        } catch { failure.wrappedValue = error.localizedDescription }
+        } catch {
+            Oops.retry = { act(rows, failure, action) }
+            failure.wrappedValue = Oops.text(error)
+        }
     }
 }
 
@@ -322,7 +325,7 @@ private struct NewQuizSheet: View {
                 try await TurnPlay.send("play_quiz", title: String(question.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
                                         body: (["\(correct)"] + clean.map(String.init)).joined(separator: "\n"))
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }

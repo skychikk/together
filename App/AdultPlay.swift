@@ -197,7 +197,7 @@ struct DiceGame: View {
                 face = (parts.first ?? text, parts.last ?? "")
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 rows = await AdultPlay.rolls()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
             withAnimation(.spring) { rolling = false }
         }
     }
@@ -262,7 +262,7 @@ struct WishMapGame: View {
     private func pick(_ key: String, _ value: String) {
         Task {
             do { try await Games.answer("zone", key: key, value: value); version += 1 }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = Oops.text(error) }
         }
     }
 }
@@ -300,7 +300,7 @@ struct EveningTaskGame: View {
                         Button {
                             Task {
                                 do { try await Games.answer("task", key: task.key, value: "done"); version += 1 }
-                                catch { self.error = error.localizedDescription }
+                                catch { self.error = Oops.text(error) }
                             }
                         } label: { Text("Выполнено ✅").wideButton() }
                         .buttonStyle(CuteButtonStyle(filled: true))

@@ -85,7 +85,7 @@ struct ResetButton: View {
         .confirmationDialog("Сбросить ответы в этом разделе у вас обоих?", isPresented: $asking, titleVisibility: .visible) {
             Button("Сбросить", role: .destructive) {
                 Task {
-                    do { try await Games.reset(section); done() } catch { self.error = error.localizedDescription }
+                    do { try await Games.reset(section); done() } catch { self.error = Oops.text(error) }
                 }
             }
             Button("Отмена", role: .cancel) {}
@@ -211,14 +211,17 @@ struct RoundGame<Card: View>: View {
                 try await Games.answer(kind, key: key, value: value)
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 version += 1
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                Oops.retry = { send(key, value) }
+                self.error = Oops.text(error)
+            }
         }
     }
 
     private func newRound() {
         Task {
             do { try await Games.reset(section); pos = 0; version += 1 }
-            catch { self.error = error.localizedDescription }
+            catch { self.error = Oops.text(error) }
         }
     }
 }

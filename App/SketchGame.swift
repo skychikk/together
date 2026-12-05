@@ -78,9 +78,7 @@ struct SketchGame: View {
         }
         .refreshable { await load() }
         .sheet(isPresented: $newRound, onDismiss: { Task { await load() } }) { NewSketchSheet() }
-        .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
-        } message: { Text(error ?? "") }
+        .modifier(Sender(error: $error))
     }
 
     private func round(_ sketch: PairSpace.Item) -> some View {
@@ -133,7 +131,7 @@ struct SketchGame: View {
                 try await action()
                 UIImpactFeedbackGenerator(style: .light).impactOccurred()
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 
@@ -239,7 +237,7 @@ private struct NewSketchSheet: View {
                 try await Sketch.draw(word: word.trimmingCharacters(in: .whitespacesAndNewlines), image: image)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 dismiss()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 }

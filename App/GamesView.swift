@@ -61,9 +61,7 @@ struct GamesView: View {
                     do { try await Task.sleep(for: .seconds(8)) } catch { break }
                 }
             }
-            .alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-                Button("OK") {}
-            } message: { Text(error ?? "") }
+            .modifier(Sender(error: $error))
         }
     }
 
@@ -203,7 +201,10 @@ struct GamesView: View {
                 try await Games.answer(kind, key: key, value: value)
                 done()
                 version += 1
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                Oops.retry = { send(kind, key, value, done: done) }
+                self.error = Oops.text(error)
+            }
         }
     }
 }
@@ -438,13 +439,33 @@ struct GameScreen<Content: View>: View {
     }
 }
 
+/// Понятный текст ошибки вместо системного и повтор последнего действия (v23).
+enum Oops {
+    /// Что повторить по кнопке «Попробовать ещё»; ставится там, где ошибка случилась.
+    @MainActor static var retry: (() -> Void)?
+
+    static func text(_ error: Error) -> String {
+        switch (error as? URLError)?.code {
+        case .notConnectedToInternet?, .networkConnectionLost?, .dataNotAllowed?:
+            return "Нет интернета. Проверь Wi-Fi или мобильную сеть и попробуй ещё раз."
+        case .timedOut?, .cannotConnectToHost?, .cannotFindHost?:
+            return "Сервер долго не отвечает. Подожди немного и попробуй ещё раз."
+        default:
+            return "Не получилось связаться с сервером. Попробуй ещё раз чуть позже."
+        }
+    }
+}
+
 /// Отправка ответа с ошибкой в алерте — общая для мини-игр.
 struct Sender: ViewModifier {
     @Binding var error: String?
 
     func body(content: Content) -> some View {
         content.alert("Не получилось", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
-            Button("OK") {}
+            if Oops.retry != nil {
+                Button("Попробовать ещё") { let again = Oops.retry; Oops.retry = nil; again?() }
+            }
+            Button("Закрыть", role: .cancel) { Oops.retry = nil }
         } message: { Text(error ?? "") }
     }
 }
@@ -784,7 +805,7 @@ private struct TruthDareGame: View {
                 answer = ""
                 card = nil
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch { self.error = Oops.text(error) }
         }
     }
 
@@ -797,7 +818,10 @@ private struct TruthDareGame: View {
             do {
                 try await PairSpace.send("play_truth", title: item.title, body: String(text.prefix(2000)), id: item.id, pair: pair)
                 await load()
-            } catch { self.error = error.localizedDescription }
+            } catch {
+                Oops.retry = { save(item) }
+                self.error = Oops.text(error)
+            }
         }
     }
 
