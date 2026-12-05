@@ -26,7 +26,12 @@ enum GameStatus: Equatable {
 
     /// Игра с вопросами: сколько вопросов партнёр уже ответил, а ты нет.
     static func round(_ section: String, count: Int) -> GameStatus {
-        let keys = (0..<count).map { Games.key(section, $0) }
+        keys((0..<count).map { Games.key(section, $0) })
+    }
+
+    /// То же для любого набора ключей ответов.
+    static func keys(_ keys: [String]) -> GameStatus {
+        let count = keys.count
         let waiting = keys.filter { Games.partner[$0] != nil && Games.mine[$0] == nil }.count
         let mine = keys.filter { Games.mine[$0] != nil }.count
         if waiting > 0 { return .waiting(waiting) }

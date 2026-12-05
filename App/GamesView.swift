@@ -210,7 +210,7 @@ struct GamesView: View {
 }
 
 /// Вторая по важности кнопка на цветной карточке: полупрозрачная капсула, белый текст, 44 pt в высоту.
-private struct GhostButtonStyle: ButtonStyle {
+struct GhostButtonStyle: ButtonStyle {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func makeBody(configuration: Configuration) -> some View {
@@ -263,6 +263,18 @@ func adultEntries() -> [GameEntry] {
                   status: .round("recall", count: AdultMore.recall.count)) { AnyView(RecallGame()) },
         GameEntry(title: "Подробнее о фантазиях", subtitle: "Ответ текстом", icon: "cloud.moon.fill", group: .talk,
                   status: .round("dream", count: AdultMore.dreams.count)) { AnyView(DreamGame()) },
+        GameEntry(title: "Это или то 18+", subtitle: "Выбор из двух", icon: "arrow.left.arrow.right.circle.fill", group: .talk,
+                  status: .round("hottot", count: AdultQuiz.thisOrThat.count)) { AnyView(HotThisGame()) },
+        GameEntry(title: "Продолжи фразу", subtitle: "Допиши сам(а)", icon: "text.cursor", group: .talk,
+                  status: .round("phrase", count: AdultQuiz.phrases.count)) { AnyView(PhraseGame()) },
+        GameEntry(title: "Блиц", subtitle: "5 секунд на ответ", icon: "bolt.heart.fill", group: .talk,
+                  status: .blitz) { AnyView(BlitzGame()) },
+        GameEntry(title: "Ставки", subtitle: "Угадай или выполняй", icon: "suit.diamond.fill", group: .talk,
+                  status: .round("bet", count: AdultQuiz.bets.count)) { AnyView(BetGame()) },
+        GameEntry(title: "Расставь по местам", subtitle: "Насколько похожи", icon: "list.number", group: .talk,
+                  status: .round("rank", count: AdultQuiz.rankSets.count)) { AnyView(RankGame()) },
+        GameEntry(title: "Хочу чаще", subtitle: "О вашей близости", icon: "heart.text.square.fill", group: .talk,
+                  status: .round("more", count: AdultQuiz.more.count)) { AnyView(MoreOftenGame()) },
         GameEntry(title: "Сценарий ночи", subtitle: "Соберите ночь", icon: "moon.stars.fill", group: .act,
                   status: .round("night", count: Games.night.count)) { AnyView(NightGame()) },
         GameEntry(title: "Кубики страсти", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },
@@ -559,7 +571,7 @@ struct GuessGame: View {
     }
 }
 
-private struct GuessCard: View {
+struct GuessCard: View {
     let g: Games.Guess
     let mine: (own: Int, guess: Int)?
     let partner: (own: Int, guess: Int)?
