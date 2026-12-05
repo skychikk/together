@@ -10,6 +10,8 @@ struct Theme: Identifiable, Equatable {
     let dark: Bool
     /// Свой набор цветов градиента (радужная); иначе — accent → second.
     var colors: [Color]? = nil
+    /// Свой фон экранов сверху вниз (пастельная); иначе — accent → second.
+    var page: [Color]? = nil
 
     static let key = "theme"
     /// Светлая/тёмная: "system" — как на iPhone, "light", "dark". Тема «Ночная» всегда тёмная.
@@ -51,6 +53,12 @@ struct Theme: Identifiable, Equatable {
               second: Color(red: 0.72, green: 0.3, blue: 0.75), dark: false),
         Theme(id: "ocean", name: "Океан", emoji: "🌊", accent: Color(red: 0.1, green: 0.6, blue: 0.75),
               second: Color(red: 0.16, green: 0.3, blue: 0.7), dark: false),
+        // Кнопки — тёмно-розовый → лавандовый (белый текст читается), фон — пастельная радуга.
+        Theme(id: "pastel", name: "Пастельная", emoji: "🦄", accent: Color(red: 0.76, green: 0.09, blue: 0.36),
+              second: Color(red: 0.6, green: 0.4, blue: 0.85), dark: false,
+              page: [Color(red: 1.0, green: 0.78, blue: 0.87), Color(red: 1.0, green: 0.84, blue: 0.65),
+                     Color(red: 0.99, green: 1.0, blue: 0.71), Color(red: 0.79, green: 1.0, blue: 0.75),
+                     Color(red: 0.63, green: 0.77, blue: 1.0), Color(red: 0.8, green: 0.71, blue: 1.0)]),
     ]
 
     static var current: Theme { all.first { $0.id == Store.defaults.string(forKey: key) } ?? all[0] }
@@ -60,7 +68,14 @@ struct Theme: Identifiable, Equatable {
     }
     /// Нежный фон экранов.
     var soft: LinearGradient {
-        LinearGradient(colors: [accent.opacity(dark ? 0.22 : 0.13), second.opacity(dark ? 0.18 : 0.1)],
+        if let page {
+            // Днём пастель ярче, в тёмной теме iPhone — лёгкий оттенок на тёмном фоне.
+            let tinted = page.map { c in
+                Color(uiColor: UIColor { UIColor(c).withAlphaComponent($0.userInterfaceStyle == .dark ? 0.12 : 0.45) })
+            }
+            return LinearGradient(colors: tinted, startPoint: .top, endPoint: .bottom)
+        }
+        return LinearGradient(colors: [accent.opacity(dark ? 0.22 : 0.13), second.opacity(dark ? 0.18 : 0.1)],
                        startPoint: .top, endPoint: .bottom)
     }
 }

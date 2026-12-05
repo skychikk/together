@@ -47,7 +47,7 @@ struct PairIcons: View {
                                 WidgetCenter.shared.reloadAllTimelines()
                             } label: {
                                 VStack(spacing: 6) {
-                                    Circle().fill(theme.gradient)
+                                    Circle().fill(theme.page.map { LinearGradient(colors: $0, startPoint: .topLeading, endPoint: .bottomTrailing) } ?? theme.gradient)
                                         .frame(width: 58, height: 58)
                                         .overlay(Text(theme.emoji).font(.title2))
                                         .padding(4)
