@@ -364,6 +364,7 @@ struct HotColdGame: View {
     @State private var rows: [PairSpace.Item] = []
     @State private var error: String?
     @State private var picking = false
+    @State private var confirmNew = false
 
     var body: some View {
         TurnScreen(title: "Горячо — холодно", rows: $rows, error: $error) {
@@ -389,7 +390,10 @@ struct HotColdGame: View {
                     EmptyState(icon: "hand.point.up.left.fill", text: "Загадай место на теле — партнёр будет искать касаниями, а приложение подскажет: горячо или холодно.")
                 }
                 if !picking {
-                    Button { picking = true } label: {
+                    Button {
+                        // Свой незаконченный раунд партнёра не обрываем молча.
+                        if let game, !found(game) { confirmNew = true } else { picking = true }
+                    } label: {
                         Label(game == nil ? "Загадать место" : "Загадать новое", systemImage: "hand.point.up.left.fill").wideButton()
                     }
                     .buttonStyle(CuteButtonStyle(filled: game.map(found) ?? true))
@@ -398,6 +402,12 @@ struct HotColdGame: View {
             }
         }
         .onAppear { AdultMore.check() }
+        .confirmationDialog("Оборвать текущий раунд?", isPresented: $confirmNew, titleVisibility: .visible) {
+            Button("Загадать новое", role: .destructive) { picking = true }
+            Button("Отмена", role: .cancel) {}
+        } message: {
+            Text("Место ещё не нашли. Если загадать новое, этот раунд закончится.")
+        }
     }
 
     private func guesses(_ game: PairSpace.Item) -> [Int] {
@@ -530,6 +540,8 @@ struct CouponGame: View {
                 ResetButton(section: "coupon", label: "Очистить купоны")
             }
         }
+        .onAppear { Store.defaults.set(Date.now.timeIntervalSince1970 * 1000, forKey: GameStatus.seenCoupons) }
+        .onDisappear { Store.defaults.set(Date.now.timeIntervalSince1970 * 1000, forKey: GameStatus.seenCoupons) }
         .sheet(isPresented: $giving) {
             CouponSheet { text in
                 act($rows, $error) { try await TurnPlay.send("play_coupon", title: String(text.prefix(120))) }
@@ -669,6 +681,8 @@ struct TeaseGame: View {
         .task(id: store.pair) { await load() }
         .refreshable { await load() }
         .modifier(Sender(error: $error))
+        .onAppear { Store.defaults.set(Date.now.timeIntervalSince1970 * 1000, forKey: GameStatus.seenTease) }
+        .onDisappear { Store.defaults.set(Date.now.timeIntervalSince1970 * 1000, forKey: GameStatus.seenTease) }
     }
 
     private func load() async {

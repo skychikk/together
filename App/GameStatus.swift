@@ -58,6 +58,29 @@ enum GameStatus: Equatable {
         return open > 0 ? .waiting(open) : nil
     }
 
+    /// «Горячо — холодно»: партнёр загадал место, а ты ещё не нашёл(ла).
+    static func hotCold(_ rows: [PairSpace.Item]) -> GameStatus? {
+        guard let game = TurnPlay.latest("play_hotcold", in: rows), !game.mine else { return nil }
+        let found = TurnPlay.moves("play_hcguess", of: game, in: rows).contains { $0.title == game.title }
+        return found ? nil : .yourTurn("Ищи")
+    }
+
+    /// Купоны от партнёра, подаренные после того, как ты последний раз открывал(а) игру.
+    static func coupons(_ rows: [PairSpace.Item]) -> GameStatus? {
+        let seen = Int64(Store.defaults.double(forKey: seenCoupons))
+        let fresh = TurnPlay.games("play_coupon", in: rows).contains { !$0.mine && $0.created_ms > seen }
+        return fresh ? .yourTurn("Новый купон") : nil
+    }
+
+    /// Тизер партнёра новее того, что ты видел(а). Время последнего тизера пишет `Feelings.refresh`.
+    static var tease: GameStatus? {
+        Store.defaults.double(forKey: partnerTease) > Store.defaults.double(forKey: seenTease) ? .yourTurn("Новый тизер") : nil
+    }
+
+    static let seenCoupons = "coupon.seenMs"
+    static let partnerTease = "feel.tease.partnerMs"
+    static let seenTease = "feel.tease.readMs"
+
     /// Рисунки за последнюю неделю: чужой ещё не угадан (и твой ответ не ждёт решения) или твой ждёт твоего решения.
     static func sketch(_ rows: [PairSpace.Item], now: Date = .now) -> GameStatus? {
         let week = Int64((now.timeIntervalSince1970 - 7 * 86_400) * 1000)

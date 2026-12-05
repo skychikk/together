@@ -106,7 +106,7 @@ struct PagerButtons: View {
             Button(action: back) { Label("Назад", systemImage: "chevron.left").wideButton() }
                 .buttonStyle(CuteButtonStyle())
             Button(action: next) { Label("Дальше", systemImage: "chevron.right").labelStyle(TrailingIcon()).wideButton() }
-                .buttonStyle(CuteButtonStyle(filled: true))
+                .buttonStyle(CuteButtonStyle())
         }
     }
 }

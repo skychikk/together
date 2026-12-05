@@ -22,13 +22,14 @@ struct GamesView: View {
                     } else {
                         let _ = version
                         let main = games
-                        let adult = Games.adultUnlocked ? adultEntries() : []
-                        let waiting = (main + adult).filter { $0.status?.needsYou == true }
+                        let adult = Games.adultUnlocked ? adultEntries(rows: rows) : []
+                        // 18+ на главной не называем: их «ждут тебя» — счётчик на карточке комнаты.
+                        let waiting = main.filter { $0.status?.needsYou == true }
                         if !waiting.isEmpty {
                             gameSection("Ждут тебя", "bell.badge.fill")
                             GameTiles(list: waiting)
                         }
-                        if let last = (main + adult).first(where: { $0.title == lastGame }),
+                        if let last = main.first(where: { $0.title == lastGame }),
                            !waiting.contains(where: { $0.title == last.title }) {
                             ContinueCard(entry: last)
                         }
@@ -239,7 +240,7 @@ struct GameEntry {
 }
 
 /// 18+ игры. Статус считается по ответам, поэтому список нужен и вкладке, и комнате.
-func adultEntries() -> [GameEntry] {
+func adultEntries(rows: [PairSpace.Item] = []) -> [GameEntry] {
     [
         GameEntry(title: "Что выберешь?", subtitle: "Варианты ответа", icon: "flame.circle.fill", group: .talk,
                   status: .round("hot", count: Games.hotPicks.count)) { AnyView(HotPickGame()) },
@@ -280,9 +281,12 @@ func adultEntries() -> [GameEntry] {
         GameEntry(title: "Кубики страсти", subtitle: "Действие + место", icon: "dice.fill", group: .act) { AnyView(DiceGame()) },
         GameEntry(title: "Карта желаний", subtitle: "Где приятнее", icon: "map.fill", group: .act) { AnyView(WishMapGame()) },
         GameEntry(title: "Задание на вечер", subtitle: "Новое каждый день", icon: "moon.haze.fill", group: .act) { AnyView(EveningTaskGame()) },
-        GameEntry(title: "Горячо — холодно", subtitle: "Найди место", icon: "thermometer.sun.fill", group: .act) { AnyView(HotColdGame()) },
-        GameEntry(title: "Купоны", subtitle: "Подари и погаси", icon: "ticket.fill", group: .act) { AnyView(CouponGame()) },
-        GameEntry(title: "Тизер дня", subtitle: "Намёк на вечер", icon: "sparkles", group: .act) { AnyView(TeaseGame()) },
+        GameEntry(title: "Горячо — холодно", subtitle: "Найди место", icon: "thermometer.sun.fill", group: .act,
+                  status: GameStatus.hotCold(rows)) { AnyView(HotColdGame()) },
+        GameEntry(title: "Купоны", subtitle: "Подари и погаси", icon: "ticket.fill", group: .act,
+                  status: GameStatus.coupons(rows)) { AnyView(CouponGame()) },
+        GameEntry(title: "Тизер дня", subtitle: "Намёк на вечер", icon: "sparkles", group: .act,
+                  status: GameStatus.tease) { AnyView(TeaseGame()) },
         GameEntry(title: "Таймер", subtitle: "Задание на время", icon: "timer", group: .act) { AnyView(TimerGame()) },
     ]
 }
@@ -324,12 +328,13 @@ private struct GameTile: View {
                 if let status = entry.status { StatusBadge(status: status) }
             }
             Spacer(minLength: 0)
-            Text(entry.title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8)
+            Text(entry.title).font(.subheadline.weight(.bold)).lineLimit(3)
                 .multilineTextAlignment(.leading)
-            Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                .fixedSize(horizontal: false, vertical: true)
+            Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
         }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .frame(height: 118)
+        .frame(maxWidth: .infinity, minHeight: 118, maxHeight: .infinity, alignment: .leading)
     }
 }
 
@@ -407,12 +412,13 @@ private struct AdultRoomCard: View {
 /// Отдельная тёмная «комната» с 18+ играми: узнать друг друга и действовать.
 private struct AdultRoom: View {
     @State private var version = 0
+    @State private var rows: [PairSpace.Item] = []
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 let _ = version
-                let list = adultEntries()
+                let list = adultEntries(rows: rows)
                 Text("Только для вас двоих. Ответы партнёра откроются после твоих.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.7))
                 let waiting = list.filter { $0.status?.needsYou == true }
@@ -437,7 +443,7 @@ private struct AdultRoom: View {
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
             while !Task.isCancelled {
-                await Games.refresh()
+                if let fresh = await Games.refresh() { rows = fresh }
                 version += 1
                 do { try await Task.sleep(for: .seconds(8)) } catch { break }
             }
