@@ -39,6 +39,7 @@ struct PairMessages: View {
     @State private var error: String?
     @State private var busy = false
     @State private var sentTouch = false
+    @State private var removing: PairSpace.Item?
 
     struct MessagePhoto: Identifiable {
         let id = UUID()
@@ -93,9 +94,21 @@ struct PairMessages: View {
                                 Button { open(entry) } label: { Label("Открыть", systemImage: "photo") }
                                     .buttonStyle(.borderless)
                             }
-                            (Text(entry.mine ? "Ты" : entry.name.isEmpty ? "Партнёр" : entry.name)
-                             + Text(" · ") + Text(entry.date, format: .relative(presentation: .named)))
-                                .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                            HStack {
+                                (Text(entry.mine ? "Ты" : entry.name.isEmpty ? "Партнёр" : entry.name)
+                                 + Text(" · ") + Text(entry.date, format: .relative(presentation: .named)))
+                                    .font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                                Spacer()
+                                if entry.mine {
+                                    Menu {
+                                        Button("Удалить", systemImage: "trash", role: .destructive) { removing = entry }
+                                    } label: {
+                                        Image(systemName: "ellipsis").font(.headline).foregroundStyle(.secondary)
+                                            .frame(width: 44, height: 32)
+                                    }
+                                    .accessibilityLabel("Ещё")
+                                }
+                            }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .card()
@@ -131,6 +144,11 @@ struct PairMessages: View {
             }
         }
         .refreshable { await refresh(report: true) }
+        .confirmationDialog("Удалить это послание у вас обоих?",
+                            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+                            titleVisibility: .visible) {
+            Button("Удалить", role: .destructive) { if let item = removing { remove(item) } }
+        }
         .overlay(alignment: .bottom) {
             if sentTouch {
                 Text("Отправлено 💗").font(.headline)
@@ -184,12 +202,26 @@ struct PairMessages: View {
         } label: {
             VStack(spacing: 4) {
                 Text(kind.emoji).font(.title2)
-                Text(kind.button).font(.caption2).lineLimit(1).minimumScaleFactor(0.7)
+                Text(kind.button).font(.caption2).lineLimit(2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
         }
         .buttonStyle(.borderless)
         .accessibilityLabel(kind.button)
+    }
+
+    /// Удаляет своё послание у обоих (как фото и планы: update с checked = nil).
+    private func remove(_ item: PairSpace.Item) {
+        guard let pair = store.pair else { return }
+        Task {
+            do {
+                try await PairSpace.update(item, checked: nil, pair: pair)
+                entries.removeAll { $0.id == item.id }
+            } catch {
+                Oops.retry = { remove(item) }
+                self.error = Oops.text(error)
+            }
+        }
     }
 
     private func open(_ item: PairSpace.Item) {

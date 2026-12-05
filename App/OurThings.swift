@@ -97,11 +97,12 @@ struct OurHub: View {
                     .frame(width: 40, height: 40)
                     .background(Theme.current.gradient, in: Circle())
                 Spacer(minLength: 0)
-                Text(title).font(.subheadline.weight(.bold)).lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                Text(title).font(.subheadline.weight(.bold)).lineLimit(3).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .frame(height: 124)
+            .frame(maxHeight: .infinity, alignment: .topLeading)
+            .frame(minHeight: 124)
         }
         .buttonStyle(CuteButtonStyle())
     }

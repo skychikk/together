@@ -9,7 +9,9 @@ struct TogetherView: View {
     @State private var answers: [Questions.Answer] = []
     @State private var addDate = false
     @State private var deleting: ImportantDate?
-    @State private var busy = false
+    @State private var busy: String?             // какая карточка сейчас отправляет — блокируется только она
+    @State private var say = 0                   // 0 статус, 1 комплимент, 2 записка
+    @State private var allDates = false
     @State private var error: String?
     @State private var done: String?
     @State private var pending: String?           // комплимент ждёт 3 секунды — можно отменить
@@ -27,9 +29,7 @@ struct TogetherView: View {
                     }
                     datesLink
                     supportButton
-                    statusCard
-                    complimentCard
-                    noteCard
+                    sayCard
                     questionCard
                     datesCard
                 }
@@ -37,8 +37,6 @@ struct TogetherView: View {
             }
             .themed()
             .navigationTitle("Вместе")
-            .disabled(busy)
-            .overlay { if busy { ProgressView() } }
             .overlay(alignment: .bottom) {
                 if let pending {
                     HStack(spacing: 12) {
@@ -74,7 +72,7 @@ struct TogetherView: View {
                                 isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
                                 titleVisibility: .visible) {
                 Button("Удалить", role: .destructive) {
-                    if let d = deleting { run { try await ImportantDates.delete(d) } }
+                    if let d = deleting { run("dates") { try await ImportantDates.delete(d) } }
                 }
             }
             .modifier(Sender(error: $error))
@@ -116,7 +114,7 @@ struct TogetherView: View {
     private var supportButton: some View {
         Button {
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
-            run(done: "🫂 \(Thoughts.pronoun) уже знает") { try await Feelings.askSupport() }
+            run("support", done: "🫂 \(Thoughts.pronoun) уже знает") { try await Feelings.askSupport() }
         } label: {
             HStack(spacing: 12) {
                 Image(systemName: "hand.raised.fill")
@@ -132,25 +130,48 @@ struct TogetherView: View {
             .padding(.vertical, 4)
         }
         .buttonStyle(CuteButtonStyle(filled: true))
+        .sending(busy == "support")
     }
 
-    // MARK: статус
+    // MARK: сказать партнёру — статус, комплимент, записка в одной карточке
+
+    private var sayCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text("Сказать партнёру").font(.title3.bold())
+            Picker("Что отправить", selection: $say) {
+                Text("Статус").tag(0)
+                Text("Комплимент").tag(1)
+                Text("Записка").tag(2)
+            }
+            .pickerStyle(.segmented)
+            switch say {
+            case 1: complimentCard
+            case 2: noteCard
+            default: statusCard
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .card()
+        .sending(busy == "say")
+    }
 
     private var statusCard: some View {
         let mine = Feelings.status("mine")?.id
         let partner = Feelings.status("partner").map { "\(Thoughts.pronoun): \($0.text(for: Thoughts.partnerRole))" }
         return VStack(alignment: .leading, spacing: 10) {
-            header("Статус", partner)
+            if let partner { Text(verbatim: partner).font(.subheadline.weight(.semibold)).foregroundStyle(Color.love) }
+            Text("\(Thoughts.pronoun) видит твой статус").font(.caption).foregroundStyle(.secondary)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 100), spacing: 8)], spacing: 8) {
                 ForEach(Feelings.statuses) { status in
                     Button {
                         UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                        run { try await Feelings.setStatus(status) }
+                        run("say") { try await Feelings.setStatus(status) }
                     } label: {
                         Label(status.text(for: Store.role), systemImage: status.symbol)
                             .font(.subheadline.weight(.bold))
-                            .lineLimit(1).minimumScaleFactor(0.8)
-                            .frame(maxWidth: .infinity, minHeight: 36)
+                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            .padding(.horizontal, 6).padding(.vertical, 8)
+                            .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(mine == status.id ? Color.white : Color.primary)
                             .background(mine == status.id ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.love.opacity(0.1)),
                                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
@@ -159,14 +180,10 @@ struct TogetherView: View {
                 }
             }
         }
-        .card()
     }
-
-    // MARK: комплименты
 
     private var complimentCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header("Комплимент")
             if let last = Store.defaults.string(forKey: "feel.compliment.partner") {
                 Text("\(Thoughts.pronoun): «\(last)»").font(.subheadline.weight(.semibold)).foregroundStyle(Color.love)
             }
@@ -195,7 +212,6 @@ struct TogetherView: View {
                 .accessibilityLabel("Отправить комплимент")
             }
         }
-        .card()
     }
 
     /// Комплимент уходит через 3 секунды: случайное касание можно отменить.
@@ -207,7 +223,7 @@ struct TogetherView: View {
             do { try await Task.sleep(for: .seconds(3)) } catch { return }
             guard pending == text else { return }
             pending = nil
-            run(done: "💌 Комплимент отправлен") { try await Feelings.sendCompliment(text) }
+            run("say", done: "💌 Комплимент отправлен") { try await Feelings.sendCompliment(text) }
         }
     }
 
@@ -215,7 +231,7 @@ struct TogetherView: View {
 
     private var noteCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header("✉️ Записка дня", "до \(DayNotes.limit) символов")
+            Text("Одна записка на день, до \(DayNotes.limit) символов").font(.caption).foregroundStyle(.secondary)
             if let theirs = DayNotes.today(Thoughts.partnerRole) {
                 Text("\(Thoughts.pronoun): «\(theirs)»").font(.headline)
             } else {
@@ -230,7 +246,7 @@ struct TogetherView: View {
                     }
                 Button {
                     let text = note
-                    run {
+                    run("say") {
                         try await DayNotes.set(text)
                         note = ""
                     }
@@ -243,7 +259,6 @@ struct TogetherView: View {
                 Text("Ты: «\(mine)»").font(.footnote).foregroundStyle(.secondary)
             }
         }
-        .card()
     }
 
     // MARK: вопрос дня
@@ -278,7 +293,7 @@ struct TogetherView: View {
                 .cuteInput()
             Button(mine == nil ? "Ответить" : "Сохранить ответ") {
                 let text = answer
-                run {
+                run("question") {
                     try await Questions.save(text)
                     answer = ""
                     answers = try await Questions.load()
@@ -288,14 +303,18 @@ struct TogetherView: View {
             .disabled(answer.trimmingCharacters(in: .whitespaces).isEmpty)
         }
         .card()
+        .sending(busy == "question")
     }
 
     // MARK: важные даты
 
     private var datesCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            header("📅 Важные даты")
-            ForEach(ImportantDates.all) { d in
+            let dates = ImportantDates.all.sorted {
+                ($0.date.map { Together.nextAnniversary(of: $0).daysLeft } ?? .max) < ($1.date.map { Together.nextAnniversary(of: $0).daysLeft } ?? .max)
+            }
+            header("📅 Важные даты", dates.count > 1 ? "\(dates.count)" : nil)
+            ForEach(allDates ? dates : Array(dates.prefix(1))) { d in
                 HStack {
                     VStack(alignment: .leading) {
                         Text(d.title).font(.subheadline.weight(.semibold))
@@ -313,18 +332,27 @@ struct TogetherView: View {
                 }
                 .padding(.vertical, 2)
             }
-            Button { addDate = true } label: { Label("Добавить дату", systemImage: "plus").frame(maxWidth: .infinity) }
-                .buttonStyle(CuteButtonStyle())
+            HStack {
+                if dates.count > 1 {
+                    Button { withAnimation(.snappy) { allDates.toggle() } } label: {
+                        Label(allDates ? "Свернуть" : "Все даты", systemImage: allDates ? "chevron.up" : "chevron.down").frame(maxWidth: .infinity)
+                    }
+                    .buttonStyle(CuteButtonStyle())
+                }
+                Button { addDate = true } label: { Label("Добавить", systemImage: "plus").frame(maxWidth: .infinity) }
+                    .buttonStyle(CuteButtonStyle())
+            }
         }
         .card()
+        .sending(busy == "dates")
     }
 
     private func loadAnswers() async {
         if let list = try? await Questions.load() { answers = list }
     }
 
-    private func run(done message: String? = nil, _ action: @escaping () async throws -> Void) {
-        busy = true
+    private func run(_ card: String, done message: String? = nil, _ action: @escaping () async throws -> Void) {
+        busy = card
         Task {
             do {
                 try await action()
@@ -335,10 +363,10 @@ struct TogetherView: View {
                     if done == message { done = nil }
                 }
             } catch {
-                Oops.retry = { run(done: message, action) }
+                Oops.retry = { run(card, done: message, action) }
                 self.error = Oops.text(error)
             }
-            busy = false
+            busy = nil
         }
     }
 }
@@ -400,5 +428,12 @@ struct AddDateView: View {
             }
             .modifier(Sender(error: $error))
         }
+    }
+}
+
+private extension View {
+    /// Карточка, которая сейчас отправляет: неактивна и со спиннером, остальной экран работает.
+    func sending(_ on: Bool) -> some View {
+        disabled(on).overlay { if on { ProgressView() } }
     }
 }

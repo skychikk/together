@@ -274,6 +274,9 @@ struct CounterView: View {
                 .buttonStyle(.plain)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 8)
+                Text("«Между нами» — расстояние между вашими телефонами, когда оба включат геопозицию")
+                    .font(.caption2).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             } else {
                 Image(systemName: "heart.fill")
                     .font(.system(size: 70))
@@ -392,9 +395,10 @@ struct CounterView: View {
                             Text(kind.emoji).font(.title2)
                             Text(sent == kind.id ? "💕" : kind.button)
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .lineLimit(1).minimumScaleFactor(0.85)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                .multilineTextAlignment(.center)
                         }
-                        .frame(maxWidth: .infinity, minHeight: 58)
+                        .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
                     }
                     .buttonStyle(CuteButtonStyle(compact: true))
                     .accessibilityLabel(kind.button)
@@ -656,7 +660,8 @@ struct CalendarView: View {
                         }
                     }
                 }
-                Label("Нажми на день, чтобы добавить фото и заметку", systemImage: "hand.tap")
+                Label(monthIsEmpty ? "В этом месяце пока пусто — нажми на день, чтобы добавить фото"
+                                   : "Нажми на день, чтобы добавить фото и заметку", systemImage: "hand.tap")
                     .font(.footnote).foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.top, 12)
@@ -675,6 +680,10 @@ struct CalendarView: View {
             }
             .sheet(item: $selected, onDismiss: { Task { await loadPhotos() } }) { DayView(date: $0.date) }
             .task(id: month) { await loadPhotos() }
+    }
+
+    private var monthIsEmpty: Bool {
+        !days.compactMap { $0 }.contains { store.memories[Store.key($0)] != nil || dayPhotos[Store.key($0)] != nil }
     }
 
     private func monthButton(_ icon: String, _ label: String, action: @escaping () -> Void) -> some View {
@@ -1008,6 +1017,9 @@ private struct TodayStrip: View {
             }
             .fixedSize(horizontal: false, vertical: true)
             Text(Questions.today()).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Text("Серия — сколько дней подряд вы оба отвечаете на вопрос дня")
+                .font(.caption2).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         }
         .multilineTextAlignment(.leading)
