@@ -74,11 +74,14 @@ struct ResetButton: View {
     @State private var error: String?
 
     var body: some View {
+        // Сброс — редкое действие с подтверждением, поэтому тихая текстовая кнопка, а не плитка рядом с главными.
         Button { asking = true } label: {
-            Label(label, systemImage: "arrow.counterclockwise").font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity, minHeight: 36)
+            Label(label, systemImage: "arrow.counterclockwise").font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(Rectangle())
         }
-        .buttonStyle(CuteButtonStyle())
+        .buttonStyle(.plain)
         .confirmationDialog("Сбросить ответы в этом разделе у вас обоих?", isPresented: $asking, titleVisibility: .visible) {
             Button("Сбросить", role: .destructive) {
                 Task {

@@ -124,14 +124,18 @@ struct GamesView: View {
                     .buttonStyle(CuteButtonStyle())
                     .disabled(draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || busy)
                 } else {
-                    Button { draft = mine ?? ""; editing = true } label: { Label("Изменить ответ", systemImage: "pencil").wideButton() }
-                        .buttonStyle(CuteButtonStyle())
+                    Button { draft = mine ?? ""; editing = true } label: { Label("Изменить ответ", systemImage: "pencil") }
+                        .buttonStyle(GhostButtonStyle())
                 }
-                HStack(spacing: 10) {
-                    Button { index[c.id] = pos - 1; draft = ""; editing = false } label: { Label("Назад", systemImage: "chevron.left").wideButton() }
-                    Button { index[c.id] = pos + 1; draft = ""; editing = false } label: { Text("Дальше →").wideButton() }
+                // Листание — тише главной кнопки: «Ответить» остаётся единственной сплошной.
+                HStack {
+                    Button { index[c.id] = pos - 1; draft = ""; editing = false } label: { Label("Назад", systemImage: "chevron.left") }
+                    Spacer(minLength: 10)
+                    Button { index[c.id] = pos + 1; draft = ""; editing = false } label: {
+                        HStack(spacing: 6) { Text("Дальше"); Image(systemName: "chevron.right") }
+                    }
                 }
-                .buttonStyle(CuteButtonStyle())
+                .buttonStyle(GhostButtonStyle())
             }
             .foregroundStyle(.white)
             .padding(18)
@@ -201,6 +205,22 @@ struct GamesView: View {
                 version += 1
             } catch { self.error = error.localizedDescription }
         }
+    }
+}
+
+/// Вторая по важности кнопка на цветной карточке: полупрозрачная капсула, белый текст, 44 pt в высоту.
+private struct GhostButtonStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.white)
+            .padding(.horizontal, 16)
+            .frame(minHeight: 44)
+            .background(.white.opacity(configuration.isPressed ? 0.28 : 0.16), in: Capsule())
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.96 : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.15), value: configuration.isPressed)
     }
 }
 
