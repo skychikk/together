@@ -86,7 +86,7 @@ struct GamesView: View {
                         Text(c.adult && !Games.adultUnlocked ? "🔒 \(c.title)" : c.title)
                             .font(.subheadline.weight(.bold))
                             .padding(.horizontal, 16).frame(minHeight: 40)
-                            .foregroundStyle(category == c.id ? Color.white : Color.primary)
+                            .foregroundStyle(category == c.id ? Color.onLove : Color.primary)
                             .background(category == c.id ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.cardFill), in: Capsule())
                     }
                     .buttonStyle(.plain)
@@ -148,7 +148,7 @@ struct GamesView: View {
                 }
                 .buttonStyle(GhostButtonStyle())
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.onLove)
             .padding(18)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
@@ -353,7 +353,7 @@ private struct GameTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .top, spacing: 4) {
-                Image(systemName: entry.icon).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                Image(systemName: entry.icon).font(.title3.weight(.semibold)).foregroundStyle(Color.onLove)
                     .frame(width: 40, height: 40)
                     .background(Theme.current.gradient, in: Circle())
                 Spacer(minLength: 0)
@@ -377,7 +377,7 @@ private struct ContinueCard: View {
     var body: some View {
         NavigationLink { entry.screen() } label: {
             HStack(spacing: 12) {
-                Image(systemName: entry.icon).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                Image(systemName: entry.icon).font(.title3.weight(.semibold)).foregroundStyle(Color.onLove)
                     .frame(width: 44, height: 44)
                     .background(Theme.current.gradient, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
@@ -794,7 +794,7 @@ private struct TruthDareGame: View {
                     Text(card.map { $0.truth ? "ПРАВДА" : "ДЕЙСТВИЕ" } ?? "Выбирай 👇").font(.caption.weight(.heavy)).opacity(0.85)
                     Text(card?.text ?? "Правда или действие?").font(.title3.bold()).multilineTextAlignment(.center)
                 }
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onLove)
                 .frame(maxWidth: .infinity, minHeight: 160)
                 .padding()
                 .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))

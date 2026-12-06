@@ -53,9 +53,12 @@ struct Theme: Identifiable, Equatable {
               second: Color(red: 0.72, green: 0.3, blue: 0.75), dark: false),
         Theme(id: "ocean", name: "Океан", emoji: "🌊", accent: Color(red: 0.1, green: 0.6, blue: 0.75),
               second: Color(red: 0.16, green: 0.3, blue: 0.7), dark: false),
-        // Кнопки — тёмно-розовый → лавандовый (белый текст читается), фон — пастельная радуга.
-        Theme(id: "pastel", name: "Пастельная", emoji: "🦄", accent: Color(red: 0.76, green: 0.09, blue: 0.36),
-              second: Color(red: 0.6, green: 0.4, blue: 0.85), dark: false,
+        // Кнопки — пастельная радуга с тёмным текстом (Color.onLove), фон — пастельная радуга.
+        Theme(id: "pastel", name: "Пастельная", emoji: "🦄", accent: Color(red: 0.84, green: 0.38, blue: 0.62),
+              second: Color(red: 0.6, green: 0.45, blue: 0.85), dark: false,
+              colors: [Color(red: 1.0, green: 0.72, blue: 0.84), Color(red: 1.0, green: 0.8, blue: 0.62),
+                       Color(red: 0.72, green: 0.93, blue: 0.78), Color(red: 0.66, green: 0.79, blue: 1.0),
+                       Color(red: 0.8, green: 0.7, blue: 1.0)],
               page: [Color(red: 1.0, green: 0.78, blue: 0.87), Color(red: 1.0, green: 0.84, blue: 0.65),
                      Color(red: 0.99, green: 1.0, blue: 0.71), Color(red: 0.79, green: 1.0, blue: 0.75),
                      Color(red: 0.63, green: 0.77, blue: 1.0), Color(red: 0.8, green: 0.71, blue: 1.0)]),
@@ -111,6 +114,9 @@ extension ShapeStyle where Self == AnyShapeStyle {
 }
 
 extension Color {
+    /// Текст и значки на цветной кнопке: белые, а на светлых пастельных кнопках — тёмные.
+    static var onLove: Color { Theme.current.id == "pastel" ? Color(red: 0.36, green: 0.16, blue: 0.36) : .white }
+
     /// Карточки и поля: белые днём, сливовые в тёмной теме iPhone (макет «Тёмная тема iPhone»).
     static let cardFill = dynamic(light: .white, dark: 0x2A1A2B)
     /// Фон экрана сверху и снизу.

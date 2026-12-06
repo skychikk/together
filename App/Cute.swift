@@ -9,7 +9,7 @@ struct CuteButtonStyle: ButtonStyle {
         let pressed = configuration.isPressed
         configuration.label
             .padding(.vertical, 10).padding(.horizontal, compact ? 4 : 12)
-            .foregroundStyle(filled ? Color.white : Color.primary)
+            .foregroundStyle(filled ? Color.onLove : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
                     .fill(filled ? AnyShapeStyle(Theme.current.gradient) : .cardSurface)
@@ -18,6 +18,7 @@ struct CuteButtonStyle: ButtonStyle {
             }
             .scaleEffect(pressed ? 0.96 : 1)
             .animation(.spring(duration: 0.25, bounce: 0.15), value: pressed)
+            .modifier(RiseIn())  // кнопки и плитки выезжают каскадом во всех разделах
     }
 }
 
@@ -199,7 +200,7 @@ struct PairInvite: View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
                 Circle().fill(Theme.current.gradient).frame(width: 54, height: 54)
-                    .overlay(Image(systemName: "person.fill").font(.title2).foregroundStyle(.white))
+                    .overlay(Image(systemName: "person.fill").font(.title2).foregroundStyle(Color.onLove))
                 Image(systemName: "heart.fill").font(.title2).foregroundStyle(Color.love).symbolEffect(.pulse)
                 Circle().fill(Color.cardFill).frame(width: 54, height: 54)
                     .overlay(Circle().strokeBorder(Color.love.opacity(0.45), style: StrokeStyle(lineWidth: 3, dash: [6, 5])))

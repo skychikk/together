@@ -30,7 +30,7 @@ struct GameHeader: View {
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.white)
+        .foregroundStyle(Color.onLove)
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 24, style: .continuous))

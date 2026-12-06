@@ -80,7 +80,7 @@ struct DatesView: View {
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 90)
                 .padding()
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onLove)
                 .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                 .scaleEffect(spinning ? 0.97 : 1)
                 .contentTransition(.opacity)

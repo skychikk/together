@@ -95,7 +95,7 @@ struct OurHub: View {
                                          @ViewBuilder destination: @escaping () -> Destination) -> some View {
         NavigationLink { destination() } label: {
             VStack(alignment: .leading, spacing: 6) {
-                Image(systemName: icon).font(.title3.weight(.semibold)).foregroundStyle(.white)
+                Image(systemName: icon).font(.title3.weight(.semibold)).foregroundStyle(Color.onLove)
                     .frame(width: 40, height: 40)
                     .background(Theme.current.gradient, in: Circle())
                 Spacer(minLength: 0)
@@ -499,7 +499,7 @@ struct ChallengeView: View {
                         Text("\(n + 1)")
                             .font(.subheadline.weight(.bold))
                             .frame(maxWidth: .infinity, minHeight: 40)
-                            .foregroundStyle(marks == 2 ? Color.white : Color.primary)
+                            .foregroundStyle(marks == 2 ? Color.onLove : Color.primary)
                             .background(marks == 2 ? AnyShapeStyle(Theme.current.gradient)
                                         : AnyShapeStyle(marks == 1 ? Color.love.opacity(0.3) : Color.cardFill),
                                         in: RoundedRectangle(cornerRadius: 10, style: .continuous))
@@ -616,7 +616,7 @@ struct PlaylistView: View {
             if songs.isEmpty { EmptyState(icon: "music.note", text: "Добавь песню, которая напоминает тебе о вас 🎶") }
             ForEach(songs) { song in
                 HStack(alignment: .top, spacing: 12) {
-                    Image(systemName: "music.note").font(.title3).foregroundStyle(.white)
+                    Image(systemName: "music.note").font(.title3).foregroundStyle(Color.onLove)
                         .frame(width: 40, height: 40).background(Theme.current.gradient, in: Circle())
                     VStack(alignment: .leading, spacing: 4) {
                         Text(verbatim: song.title).font(.headline)
@@ -765,7 +765,7 @@ struct PicksView: View {
                     .disabled(rows.isEmpty || spinning)
                 Text("Что нравится обоим, выпадает чаще").font(.caption).opacity(0.85)
             }
-            .foregroundStyle(.white)
+            .foregroundStyle(Color.onLove)
             .padding(18)
             .frame(maxWidth: .infinity)
             .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 26, style: .continuous))

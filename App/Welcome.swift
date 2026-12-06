@@ -82,7 +82,7 @@ struct WelcomeView: View {
             Spacer()
             Image(systemName: "heart.fill")
                 .font(.system(size: 52))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onLove)
                 .frame(width: 104, height: 104)
                 .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
                 .shadow(color: Color.love.opacity(0.35), radius: 16, y: 8)

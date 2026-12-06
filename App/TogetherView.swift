@@ -191,7 +191,7 @@ struct TogetherView: View {
                             .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 6).padding(.vertical, 8)
                             .frame(maxWidth: .infinity, minHeight: 44)
-                            .foregroundStyle(mine == status.id ? Color.white : Color.primary)
+                            .foregroundStyle(mine == status.id ? Color.onLove : Color.primary)
                             .background(mine == status.id ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.love.opacity(0.1)),
                                         in: RoundedRectangle(cornerRadius: 14, style: .continuous))
                     }

@@ -204,7 +204,7 @@ struct TogetherAccountView: View {
         VStack(spacing: 8) {
             Image(systemName: "heart.fill")
                 .font(.system(size: 46))
-                .foregroundStyle(.white)
+                .foregroundStyle(Color.onLove)
                 .frame(width: 92, height: 92)
                 .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
                 .shadow(color: Color.love.opacity(0.35), radius: 14, y: 8)
