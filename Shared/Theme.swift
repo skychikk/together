@@ -103,9 +103,10 @@ private func dynamic(light: UIColor, dark hex: UInt32) -> Color {
 }
 
 extension ShapeStyle where Self == AnyShapeStyle {
-    /// Заливка карточек и кнопок: у ярких тем — матовое стекло, чтобы фон просвечивал.
+    /// Заливка карточек и кнопок: у ярких тем — полупрозрачная, чтобы фон просвечивал.
+    /// Без размытия (.material): оно над живым фоном пересчитывалось каждый кадр и сильно тормозило.
     static var cardSurface: AnyShapeStyle {
-        Theme.current.vivid ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(Color.cardFill)
+        Theme.current.vivid ? AnyShapeStyle(Color.cardFill.opacity(0.72)) : AnyShapeStyle(Color.cardFill)
     }
 }
 
@@ -158,8 +159,8 @@ struct LivingBackdrop: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: reduceMotion)) { timeline in
-            Canvas { context, size in
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: reduceMotion)) { timeline in
+            Canvas(rendersAsynchronously: true) { context, size in
                 let t = timeline.date.timeIntervalSinceReferenceDate
                 let theme = Theme.current
                 let room = theme.id == "room"
@@ -198,9 +199,8 @@ struct LivingBackdrop: View {
                         let color = room ? (i % 3 == 0 ? Color(red: 1, green: 0.78, blue: 0.3) : Color(red: 1, green: 0.35, blue: 0.25))
                                          : Color(red: 1, green: 0.92, blue: 0.6)
                         context.opacity = (room ? 0.35 : 0.25) + 0.6 * twinkle
-                        context.fill(Path(ellipseIn: CGRect(x: x - r * 3, y: y - r * 3, width: r * 6, height: r * 6)),
-                                     with: .radialGradient(Gradient(colors: [color.opacity(0.5), color.opacity(0)]),
-                                                           center: CGPoint(x: x, y: y), startRadius: 0, endRadius: r * 3))
+                        context.fill(Path(ellipseIn: CGRect(x: x - r * 2.5, y: y - r * 2.5, width: r * 5, height: r * 5)),
+                                     with: .color(color.opacity(0.18)))  // ореол без градиента — дешевле
                         context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2)), with: .color(color))
                     }
                     return
