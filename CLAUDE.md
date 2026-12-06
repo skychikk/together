@@ -44,7 +44,7 @@ SwiftUI-приложение (iOS 17) + WidgetKit для пары (Влад и �
 
 ## Текущее состояние (2026-12-05)
 Дальше по плану Влада: v30 и v31 — готово; план v29–v31 выполнен.
-**v33 собрана, ждёт проверки** (ветка `codex/together-v33`, https://github.com/skychikk/together/actions/runs/47631227467) = v32 + по просьбе Влада:
+**v33 собрана, ждёт проверки** (ветка `codex/together-v33`, финальная сборка https://github.com/skychikk/together/actions/runs/47634863757; первая 47631227467 лагала после смены темы — убрано размытие `.regularMaterial` над живым фоном, фон 15 к/с, `rendersAsynchronously`) = v32 + по просьбе Влада:
 - Партнёр не слетает после переустановки: `StateBackup` (`App/AccountAPI.swift`) — копия пары, роли, аккаунта, кода телефона, имени и аватарки в Связке ключей; при запуске, если нет `pairSpace.device`, возвращается (до `TogetherAccount`). Не проверено, поможет ли, если Sideloadly меняет Bundle ID.
 - Яркие темы: `Theme.vivid` (радужная, пастельная) — фон во весь экран, пятна цветов палитры, карточки и кнопки `.cardSurface` = матовое стекло.
 - Анимации (`App/Effects.swift`): `HeartBurst` (нежность, комплимент), `Confetti` (MilestoneCard, «Совпало» в `verdict`), `CountUpNumber` (дни на «Мы»), `HeartLink` (сердце между аватарками, когда партнёр в сети), каскад `RiseIn` по высоте на экране, `ThemeWave` в «Оформлении», `EnvelopeReveal` («Открой, когда…»), светлячки в тёмной теме (`LivingBackdrop`), `FlipIn` (ответ партнёра), заставка — два сердца сливаются.
