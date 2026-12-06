@@ -34,6 +34,8 @@ struct PairIcons: View {
     @State private var activeIcon = UIApplication.shared.alternateIconName
     @State private var changing = false
     @State private var problem = false
+    @State private var tapPoint = CGPoint.zero
+    @State private var wave: (id: UUID, colors: [Color])?
 
     var body: some View {
         NavigationStack {
@@ -43,6 +45,7 @@ struct PairIcons: View {
                     LazyVGrid(columns: columns, spacing: 14) {
                         ForEach(Theme.all) { theme in
                             Button {
+                                if themeID != theme.id { wave = (UUID(), theme.page ?? theme.colors ?? [theme.accent, theme.second]) }
                                 withAnimation(.spring(response: 0.4, dampingFraction: 0.6)) { themeID = theme.id }
                                 WidgetCenter.shared.reloadAllTimelines()
                             } label: {
@@ -58,6 +61,7 @@ struct PairIcons: View {
                                 .frame(maxWidth: .infinity)
                             }
                             .buttonStyle(.plain)
+                            .simultaneousGesture(SpatialTapGesture(coordinateSpace: .named("look")).onEnded { tapPoint = $0.location })
                         }
                     }
                     .card()
@@ -106,6 +110,11 @@ struct PairIcons: View {
                 }
                 .padding()
             }
+            .coordinateSpace(name: "look")
+            .overlay {
+                // Новая тема разливается кругом от нажатого кружка.
+                if let wave { ThemeWave(colors: wave.colors, center: tapPoint).id(wave.id) }
+            }
             .themed()
             .navigationTitle("Оформление")
             .navigationBarTitleDisplayMode(.inline)
@@ -122,6 +131,30 @@ struct PairIcons: View {
                 try await UIApplication.shared.setAlternateIconName(icon.name)
                 activeIcon = UIApplication.shared.alternateIconName
             } catch { problem = true }
+        }
+    }
+}
+
+private struct ThemeWave: View {
+    let colors: [Color]
+    let center: CGPoint
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var go = false
+
+    var body: some View {
+        GeometryReader { geo in
+            let r = hypot(geo.size.width, geo.size.height) * 1.1
+            Circle()
+                .fill(LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing))
+                .frame(width: r * 2, height: r * 2)
+                .scaleEffect(go ? 1 : 0.02)
+                .opacity(go ? 0 : 0.85)
+                .position(center)
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+        .onAppear {
+            if reduceMotion { go = true } else { withAnimation(.easeOut(duration: 0.8)) { go = true } }
         }
     }
 }

@@ -209,3 +209,47 @@ final class TogetherGoogleLogin: NSObject, ASWebAuthenticationPresentationContex
             .replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
     }
 }
+
+/// Копия главного (пара, роль, аккаунт, код телефона) в Связке ключей: она переживает переустановку
+/// через Sideloadly, даже если общая папка App Group пришла пустой. Без неё слетал партнёр и вход.
+enum StateBackup {
+    private static let keys = ["account.active", "account.claimed", "account.guest.profile", "pair", "role", "start",
+                               "pairSpace.device", "pairSpace.profile.name", "pairSpace.profile.avatar", Theme.key, Theme.appearanceKey]
+    private static let key: [String: Any] = [
+        kSecClass as String: kSecClassGenericPassword,
+        kSecAttrService as String: "com.vlad.together.state",
+        kSecAttrAccount as String: "backup"
+    ]
+
+    private static func read() -> [String: Any]? {
+        var query = key
+        query[kSecReturnData as String] = true
+        query[kSecMatchLimit as String] = kSecMatchLimitOne
+        var result: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &result) == errSecSuccess, let bytes = result as? Data else { return nil }
+        return (try? PropertyListSerialization.propertyList(from: bytes, format: nil)) as? [String: Any]
+    }
+
+    /// Пишем, только когда что-то поменялось.
+    static func save() {
+        let prefs = Store.defaults
+        var state: [String: Any] = [:]
+        for name in keys { if let value = prefs.object(forKey: name) { state[name] = value } }
+        guard state["pairSpace.device"] != nil,
+              let bytes = try? PropertyListSerialization.data(fromPropertyList: state, format: .binary, options: 0) else { return }
+        if let old = read(), (try? PropertyListSerialization.data(fromPropertyList: old, format: .binary, options: 0)) == bytes { return }
+        if SecItemUpdate(key as CFDictionary, [kSecValueData as String: bytes] as CFDictionary) == errSecItemNotFound {
+            var query = key
+            query[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            query[kSecValueData as String] = bytes
+            SecItemAdd(query as CFDictionary, nil)
+        }
+    }
+
+    /// При запуске: если у телефона нет даже своего кода устройства — папка пустая после переустановки, возвращаем копию.
+    static func restoreIfNeeded() {
+        let prefs = Store.defaults
+        guard prefs.string(forKey: "pairSpace.device") == nil, let state = read() else { return }
+        for (name, value) in state where keys.contains(name) { prefs.set(value, forKey: name) }
+    }
+}

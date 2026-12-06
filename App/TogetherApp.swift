@@ -8,6 +8,7 @@ struct TogetherApp: App {
     @AppStorage(Theme.appearanceKey, store: Store.defaults) private var appearance = "system"
 
     init() {
+        StateBackup.restoreIfNeeded()  // до TogetherAccount: он читает аккаунт из настроек
         Theme.hideKeyboard = { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     }
     @Environment(\.scenePhase) private var scenePhase
@@ -29,13 +30,14 @@ struct TogetherApp: App {
             .animation(.easeInOut(duration: 0.45), value: account.isActive)
             .environmentObject(account)
             .task {
-                try? await Task.sleep(for: .milliseconds(1500))
+                try? await Task.sleep(for: .milliseconds(1700))
                 withAnimation(.easeInOut(duration: 0.5)) { splash = false }
             }
             .task {
                 await account.restore()
                 while !Task.isCancelled {
                     if scenePhase == .active { await account.sync() }
+                    StateBackup.save()
                     do { try await Task.sleep(for: .seconds(25)) } catch { break }
                 }
             }
@@ -53,8 +55,14 @@ private struct TogetherHome: View {
     @AppStorage("pairSpace.profile.name", store: Store.defaults) private var profileName = ""
     @Environment(\.scenePhase) private var scenePhase
 
+    /// Смена вкладки: тема «Комнаты 18+» только на вкладке «Игры», пока комната открыта.
+    private func select(_ tab: Int) {
+        Theme.roomMode = tab == 2 && Theme.roomOpen
+        activeTab = tab
+    }
+
     var body: some View {
-        TabView(selection: $activeTab) {
+        TabView(selection: Binding(get: { activeTab }, set: { select($0) })) {
             CounterView().tabItem { Label("Мы", systemImage: "heart.fill") }.tag(0)
             TogetherView().tabItem { Label("Вместе", systemImage: "sparkles") }.tag(1)
             GamesView().tabItem { Label("Игры", systemImage: "gamecontroller.fill") }.tag(2)
@@ -69,14 +77,14 @@ private struct TogetherHome: View {
         .onAppear { PairSpace.prepareDevice() }
         .onOpenURL { url in
             guard url.scheme == "together-couple", let action = url.host else { return }
-            if action == "messages" { activeTab = 4 }
+            if action == "messages" { select(4) }
             if action == "voice" || action == "paired" || PairComposeKind(rawValue: action) != nil {
                 widgetMessage = action
-                activeTab = 4
+                select(4)
             }
         }
         .onChange(of: store.openTab) { _, tab in
-            if let tab { activeTab = tab; store.openTab = nil }
+            if let tab { select(tab); store.openTab = nil }
         }
         .environmentObject(store)
         .tint(.love)
@@ -259,10 +267,9 @@ struct CounterView: View {
                 let total = Together.parts(from: start).total
                 let m = Together.nextMilestone(from: start)
                 Text("вместе уже").font(.subheadline).foregroundStyle(.secondary)
-                Text("\(total)")
+                CountUpNumber(value: total)
                     .font(.system(size: 76, weight: .heavy, design: .rounded))
                     .foregroundStyle(Theme.current.gradient)
-                    .contentTransition(.numericText(value: Double(total)))
                     .scaleEffect(appeared ? 1 : 0.6)
                     .opacity(appeared ? 1 : 0)
                 Text(Together.word(total, "день", "дня", "дней")).font(.title2.weight(.semibold))
@@ -411,7 +418,7 @@ struct CounterView: View {
                     }
                     .buttonStyle(CuteButtonStyle(compact: true))
                     .accessibilityLabel(kind.button)
-                    .overlay { if burst == kind.id { EmojiBurst(emoji: kind.emoji).id(burstID) } }
+                    .overlay { if burst == kind.id { ZStack { HeartBurst(); EmojiBurst(emoji: kind.emoji) }.id(burstID) } }
                 }
             }
             .disabled(sending)
@@ -948,10 +955,7 @@ struct CoupleHeader: View {
             .compactMap { $0 }.joined(separator: " · ")
         HStack(spacing: 10) {
             person(myName.isEmpty ? "Я" : myName, myAvatar, Feelings.status("mine")?.text(for: Store.role) ?? "", online: false)
-            Image(systemName: "heart.fill")
-                .font(.title)
-                .foregroundStyle(Theme.current.gradient)
-                .symbolEffect(.pulse)
+            HeartLink(online: store.pair != nil && Feelings.partnerOnline)
             person(partnerName.isEmpty ? (store.pair == nil ? "Пока никого" : "Ждём 💌") : partnerName, partnerAvatar, partnerLine,
                    online: store.pair != nil && Feelings.partnerOnline)
         }
@@ -1107,6 +1111,7 @@ private struct MilestoneCard: View {
         }
         .frame(maxWidth: .infinity)
         .card()
+        .overlay { Confetti().frame(height: 520).allowsHitTesting(false) }
         .onAppear { withAnimation(.spring(duration: 0.6, bounce: 0.5)) { bounce = true } }
     }
 }

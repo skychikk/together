@@ -16,6 +16,7 @@ struct TogetherView: View {
     @State private var done: String?
     @State private var pending: String?           // комплимент ждёт 3 секунды — можно отменить
     @State private var pendingTask: Task<Void, Never>?
+    @State private var heartBurst: UUID?
 
     var body: some View {
         NavigationStack {
@@ -163,7 +164,7 @@ struct TogetherView: View {
             }
             .pickerStyle(.segmented)
             switch say {
-            case 1: complimentCard
+            case 1: complimentCard.overlay { if let heartBurst { HeartBurst().id(heartBurst) } }
             case 2: noteCard
             default: statusCard
             }
@@ -235,6 +236,7 @@ struct TogetherView: View {
     /// Комплимент уходит через 3 секунды: случайное касание можно отменить.
     private func send(compliment text: String) {
         UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+        heartBurst = UUID()
         pendingTask?.cancel()
         pending = text
         pendingTask = Task {

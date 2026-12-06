@@ -85,6 +85,8 @@ struct PairMessages: View {
                                     Label("Запечатано. Открыть сейчас?", systemImage: "envelope.fill").font(.subheadline.weight(.bold))
                                 }
                                 .buttonStyle(CuteButtonStyle())
+                            } else if entry.kind == "signal_openwhen" && revealed.contains(entry.id) && !entry.body.isEmpty {
+                                EnvelopeReveal(text: entry.body)  // только что открыли — конверт раскрывается
                             } else if !entry.body.isEmpty { Text(entry.body) }
                             if entry.kind == "signal_openwhen" && entry.mine && entry.arrival > .now {
                                 Text("Откроется \(entry.arrival.formatted(.dateTime.day().month(.wide).hour().minute()))")

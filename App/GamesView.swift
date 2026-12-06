@@ -51,6 +51,12 @@ struct GamesView: View {
             }
             .themed()
             .navigationTitle("Игры")
+            .onAppear {
+                // Вернулись из комнаты 18+ — обычная тема.
+                Theme.roomOpen = false
+                Theme.roomMode = false
+                version += 1
+            }
             .task(id: store.pair) {
                 Games.checkOrder()
                 PlayHistory.check()
@@ -438,6 +444,7 @@ private struct AdultRoomCard: View {
 /// Отдельная тёмная «комната» с 18+ играми: узнать друг друга и действовать.
 private struct AdultRoom: View {
     @State private var version = 0
+    @State private var entering = true
     @State private var rows: [PairSpace.Item] = []
 
     var body: some View {
@@ -463,8 +470,15 @@ private struct AdultRoom: View {
             }
             .padding()
         }
-        .background(Room.backdrop.ignoresSafeArea())
+        .themed()
         .environment(\.colorScheme, .dark)
+        .overlay { if entering { RoomEntrance().onDisappear { entering = false } } }
+        .onAppear {
+            // Всё внутри комнаты (и игры) — в тёмно-винной теме с угольками.
+            Theme.roomOpen = true
+            Theme.roomMode = true
+            version += 1
+        }
         .navigationTitle("Комната 18+")
         .toolbarColorScheme(.dark, for: .navigationBar)
         .task {
@@ -552,7 +566,8 @@ func verdict(_ match: Bool, yes: String, no: String) -> some View {
         .multilineTextAlignment(.center)
         .padding(.horizontal, 16).padding(.vertical, 8)
         .background(Color.love.opacity(0.15), in: Capsule())
-        .modifier(RiseIn())
+        .modifier(FlipIn())  // ответ партнёра открывается переворотом
+        .overlay { if match { Confetti(count: 45).frame(width: 340, height: 420).allowsHitTesting(false) } }
 }
 
 // MARK: - Кто из нас?

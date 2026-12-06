@@ -12,8 +12,8 @@ struct CuteButtonStyle: ButtonStyle {
             .foregroundStyle(filled ? Color.white : Color.primary)
             .background {
                 RoundedRectangle(cornerRadius: 18, style: .continuous)
-                    .fill(filled ? AnyShapeStyle(Theme.current.gradient) : AnyShapeStyle(Color.cardFill))
-                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Highlight.edge, lineWidth: 1))
+                    .fill(filled ? AnyShapeStyle(Theme.current.gradient) : .cardSurface)
+                    .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(Highlight.border, lineWidth: 1))
                     .shadow(color: Color.love.opacity(pressed ? 0.12 : 0.25), radius: pressed ? 3 : 9, y: pressed ? 1 : 4)
             }
             .scaleEffect(pressed ? 0.96 : 1)
@@ -28,8 +28,8 @@ extension View {
         padding()
             .background {
                 RoundedRectangle(cornerRadius: 22, style: .continuous)
-                    .fill(Color.cardFill)
-                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Highlight.edge, lineWidth: 1))
+                    .fill(.cardSurface)
+                    .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous).strokeBorder(Highlight.border, lineWidth: 1))
                     .shadow(color: Color.love.opacity(0.10), radius: 2, y: 1)
                     .shadow(color: Color.love.opacity(0.16), radius: 14, y: 6)
             }
@@ -40,6 +40,11 @@ extension View {
 /// Тонкий блик по верхнему краю — карточки и кнопки выглядят объёмными.
 enum Highlight {
     static let edge = LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0)], startPoint: .top, endPoint: .center)
+    /// В «Комнате 18+» — красное свечение по краю тёмного стекла.
+    static var border: AnyShapeStyle {
+        Theme.roomMode ? AnyShapeStyle(LinearGradient(colors: [Color.love.opacity(0.7), Color.love.opacity(0.15)], startPoint: .top, endPoint: .bottom))
+                       : AnyShapeStyle(edge)
+    }
 }
 
 /// Плавное появление: проявляется и чуть поднимается, с небольшой случайной задержкой (лёгкая «волна» по экрану).
@@ -51,10 +56,18 @@ struct RiseIn: ViewModifier {
     func body(content: Content) -> some View {
         content
             .opacity(shown ? 1 : 0)
-            .offset(y: shown || reduceMotion ? 0 : 8)
-            .onAppear {
-                guard !shown else { return }
-                withAnimation(.easeOut(duration: 0.3).delay(.random(in: 0...0.08))) { shown = true }
+            .offset(y: shown || reduceMotion ? 0 : 22)
+            .scaleEffect(shown || reduceMotion ? 1 : 0.97)
+            .background {
+                // Каскад: чем ниже карточка на экране, тем позже она выезжает.
+                GeometryReader { geo in
+                    Color.clear.onAppear {
+                        guard !shown else { return }
+                        let y = geo.frame(in: .global).minY
+                        let delay = reduceMotion ? 0 : min(max(Double(y) / 900, 0), 1) * 0.4
+                        withAnimation(.spring(duration: 0.55, bounce: 0.22).delay(delay)) { shown = true }
+                    }
+                }
             }
     }
 }
