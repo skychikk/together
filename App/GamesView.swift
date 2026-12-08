@@ -63,6 +63,7 @@ struct GamesView: View {
                 MoreGames.check()
                 NightGames.check()
                 RoomMore.check()
+                Habits.check()
                 while !Task.isCancelled, store.pair != nil {
                     if let fresh = await Games.refresh() { rows = fresh }
                     // Новый круг заводит один телефон (иначе два разных сброса прячут ответы) и не в открытом разделе,

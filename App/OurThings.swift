@@ -81,6 +81,8 @@ struct OurHub: View {
                         tile("Наш плейлист", "Песни про нас", "music.note.list") { PlaylistView() }
                         tile("Договорённости", "Что мы обещаем друг другу", "hand.raised.fingers.spread.fill") { PromisesView() }
                         tile("Наши первые разы", "Лента первых событий", "sparkles") { FirstsView() }
+                        tile("Курсы для двоих", "Задание на 5–7 дней", "graduationcap.fill") { CoursesView() }
+                        tile("Соревнование", "Кто больше за неделю", "trophy.fill") { HabitsView() }
                     }
                 }
             }
