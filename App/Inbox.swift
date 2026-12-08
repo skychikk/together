@@ -49,6 +49,7 @@ enum Inbox {
         }
         for item in f where !item.mine {
             if item.kind == "feel_compliment" { add(item, "heart.text.square.fill", "Комплимент: «\(item.title)»", tab: 1) }
+            if item.kind == "feel_flirt" { add(item, "flame.fill", "Флирт: «\(item.title)»", tab: 2) }
             if item.kind == "feel_tease" { add(item, "sparkles", "Тизер: «\(item.title)»", tab: 2) }
             if item.kind == "feel_support" { add(item, "hands.and.sparkles.fill", "\(who(item)) просит поддержки 🫂", tab: 1) }
         }

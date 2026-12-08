@@ -62,6 +62,7 @@ struct GamesView: View {
                 PlayHistory.check()
                 MoreGames.check()
                 NightGames.check()
+                RoomMore.check()
                 while !Task.isCancelled, store.pair != nil {
                     if let fresh = await Games.refresh() { rows = fresh }
                     // Новый круг заводит один телефон (иначе два разных сброса прячут ответы) и не в открытом разделе,
@@ -320,6 +321,13 @@ func adultEntries(rows: [PairSpace.Item] = []) -> [GameEntry] {
         GameEntry(title: "Тизер дня", subtitle: "Намёк на вечер", icon: "sparkles", group: .act,
                   status: GameStatus.tease) { AnyView(TeaseGame()) },
         GameEntry(title: "Таймер", subtitle: "Задание на время", icon: "timer", group: .act) { AnyView(TimerGame()) },
+        GameEntry(title: "Флирт", subtitle: "Горячие кнопки", icon: "flame.fill", group: .act) { AnyView(FlirtGame()) },
+        GameEntry(title: "Колесо фортуны", subtitle: "Крути и выполняй", icon: "circle.dashed", group: .act) { AnyView(WheelGame()) },
+        GameEntry(title: "Хотим попробовать", subtitle: "Общий список", icon: "list.star", group: .talk) { AnyView(TryListGame()) },
+        GameEntry(title: "Границы", subtitle: "И стоп-слово", icon: "hand.raised.square.fill", group: .talk) { AnyView(LimitsGame()) },
+        GameEntry(title: "Фанты", subtitle: "Задай или торгуйся", icon: "envelope.open.badge.clock", group: .act) { AnyView(ForfeitGame()) },
+        GameEntry(title: "Покер на раздевание", subtitle: "Рядом: 5 карт", icon: "suit.spade.fill", group: .guess) { AnyView(PokerGame()) },
+        GameEntry(title: "Квест-свидание", subtitle: "Шаг за шагом", icon: "map.circle.fill", group: .act) { AnyView(QuestGame()) },
     ]
 }
 

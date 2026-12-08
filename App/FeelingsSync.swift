@@ -79,6 +79,8 @@ extension Feelings {
             case "feel_tease":
                 d.set(max(d.double(forKey: GameStatus.partnerTease), Double(item.created_ms)), forKey: GameStatus.partnerTease)
                 if fresh(item, "feel.tease.seen") { alert = Alert(text: "😏 \(Thoughts.pronoun): «\(item.title)»", strong: false) }
+            case "feel_flirt":
+                if fresh(item, "feel.flirt.seen") { alert = Alert(text: "🔥 \(Thoughts.pronoun): «\(item.title)»", strong: false) }
             case "feel_support":
                 if fresh(item, "feel.support.seen") {
                     alert = Alert(text: "🫂 \(Thoughts.pronoun) просит поддержки", strong: true)
