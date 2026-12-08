@@ -81,7 +81,7 @@ struct TurnScreen<Content: View>: View {
     }
 }
 
-private func score(_ mine: Int, _ theirs: Int) -> some View {
+func score(_ mine: Int, _ theirs: Int) -> some View {
     Text(verbatim: "Счёт: ты \(mine) — \(theirs) \(Thoughts.pronoun)")
         .font(.subheadline.weight(.bold))
         .padding(.horizontal, 16).padding(.vertical, 8)
@@ -173,6 +173,7 @@ struct TicTacToeGame: View {
                 }
                 .frame(maxWidth: .infinity)
                 .card()
+                StakeCard(game: game, rows: $rows, error: $error, over: s.over, iWon: s.winner.map { $0 == meX })
                 if s.over { newGame }
             } else {
                 EmptyState(icon: "number.square", text: "Начни игру — ты будешь играть за ❌ и ходить первым(ой).")
@@ -606,6 +607,7 @@ struct SeaBattleGame: View {
                 } else {
                     battle(game, s)
                 }
+                StakeCard(game: game, rows: $rows, error: $error, over: s.over, iWon: s.won.map { $0 == 0 })
             } else {
                 EmptyState(icon: "water.waves", text: "Выбери режим, расставь корабли и жди партнёра. Кто начал — стреляет первым.")
                 newGame
@@ -990,6 +992,7 @@ struct FourGame: View {
                 }
                 .frame(maxWidth: .infinity)
                 .card()
+                StakeCard(game: game, rows: $rows, error: $error, over: s.over, iWon: s.winner.map { $0 == meFirst })
                 if s.over { newGame }
             } else {
                 EmptyState(icon: "circle.grid.3x3", text: "Начни игру — ты ходишь первым(ой).")
