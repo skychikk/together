@@ -606,6 +606,7 @@ struct SeaBattleGame: View {
                     myField(s)
                 } else {
                     battle(game, s)
+                    if game.body == "strip" { HotGames.SeaStripCard(state: s) }
                 }
                 StakeCard(game: game, rows: $rows, error: $error, over: s.over, iWon: s.won.map { $0 == 0 })
             } else {
@@ -628,6 +629,12 @@ struct SeaBattleGame: View {
             }
             Text("С оружием: 💣 2 мины на своём поле, по разу 📡 радар 3×3, ✈️ налёт на 3 клетки и 🌊 тихий выстрел подлодкой.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            if Games.adultUnlocked {
+                Button { start("strip") } label: { Label("На раздевание 🔥", systemImage: "flame.fill").wideButton() }
+                    .buttonStyle(CuteButtonStyle())
+                Text("18+: потопили твой корабль — снимаешь вещь или выполняешь фант. Чем больше корабль, тем смелее.")
+                    .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            }
         }
         .frame(maxWidth: .infinity)
         .card()

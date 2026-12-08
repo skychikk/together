@@ -92,6 +92,9 @@ enum Duo {
 
     enum Memo {
         static let faces = ["💖", "🌹", "🍓", "🧸", "🌙", "🔥", "🍷", "🐱"]
+        /// «Мемори страсти»: нашёл пару — партнёр выполняет действие.
+        static let hotFaces = [("💋", "Поцелуй, куда скажешь"), ("🧊", "Лёд по коже"), ("👅", "Ласка губами"), ("💆", "Массаж 5 минут"),
+                               ("🙈", "Повязка на глаза"), ("👕", "Сними вещь"), ("🦷", "Лёгкий укус"), ("🚿", "Душ вдвоём")]
 
         struct State {
             var owner = [Bool?](repeating: nil, count: 16)
@@ -134,7 +137,9 @@ enum Duo {
             var firstTurn = true
             var loser: Bool?  // true — подорвался создатель
             var boom: Int?
-            var cleared: Bool { !mines.isEmpty && open.filter { $0 }.count == open.count - Mines.count }
+            var boomBy: Bool?  // «Сапёр-соблазн»: кто подорвался последним (true — создатель)
+            var hits = [0, 0]   // «Сапёр-соблазн»: мины создателя и второго
+            var cleared: Bool { !mines.isEmpty && open.indices.allSatisfy { open[$0] || mines.contains($0) } }
             var over: Bool { loser != nil || cleared }
         }
 
@@ -151,6 +156,7 @@ enum Duo {
 
         static func state(_ game: PairSpace.Item, _ rows: [PairSpace.Item]) -> State {
             var s = State()
+            let soft = game.body == "adult"  // мина — задание, игра идёт дальше
             for move in TurnPlay.moves("play_minemove", of: game, in: rows) {
                 guard !s.over, let i = Int(move.title), s.open.indices.contains(i), !s.open[i],
                       (move.mine == game.mine) == s.firstTurn else { continue }
@@ -162,7 +168,13 @@ enum Duo {
                 if s.mines.contains(i) {
                     s.open[i] = true
                     s.boom = i
-                    s.loser = s.firstTurn
+                    if soft {
+                        s.boomBy = s.firstTurn
+                        s.hits[s.firstTurn ? 0 : 1] += 1
+                        s.firstTurn.toggle()
+                    } else {
+                        s.loser = s.firstTurn
+                    }
                     continue
                 }
                 var stack = [i]
@@ -178,6 +190,9 @@ enum Duo {
 
         static func result(_ game: PairSpace.Item, _ rows: [PairSpace.Item]) -> Result {
             let s = state(game, rows)
+            if game.body == "adult" {
+                return Result(over: s.over, winner: s.over && s.hits[0] != s.hits[1] ? s.hits[0] < s.hits[1] : nil, creatorTurn: s.firstTurn)
+            }
             return Result(over: s.over, winner: s.loser.map { !$0 }, creatorTurn: s.firstTurn)
         }
     }
@@ -442,13 +457,16 @@ struct DotsGame: View {
 // MARK: - Мемори
 
 struct MemoGame: View {
+    var adult = false
     @State private var rows: [PairSpace.Item] = []
     @State private var error: String?
     @State private var first: Int?
 
     var body: some View {
-        DuoScreen(title: "Мемори", subtitle: "Открой две карточки. Пара — твоя, и ходишь ещё раз", icon: "square.grid.2x2.fill",
-                  kind: "play_memo", rows: $rows, error: $error, result: { Duo.Memo.result($0, rows) }) { game, myTurn in
+        DuoScreen(title: adult ? "Мемори страсти" : "Мемори",
+                  subtitle: adult ? "Нашёл пару — партнёр выполняет действие с карточки" : "Открой две карточки. Пара — твоя, и ходишь ещё раз",
+                  icon: adult ? "heart.square.fill" : "square.grid.2x2.fill", kind: "play_memo", mode: adult ? "adult" : "",
+                  rows: $rows, error: $error, result: { Duo.Memo.result($0, rows) }) { game, myTurn in
             let s = Duo.Memo.state(game, rows)
             let cards = Duo.Memo.layout(game)
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
@@ -458,7 +476,14 @@ struct MemoGame: View {
                         ZStack {
                             RoundedRectangle(cornerRadius: 12, style: .continuous)
                                 .fill(shown ? AnyShapeStyle(Color.cardFill) : AnyShapeStyle(Theme.current.gradient))
-                            if shown {
+                            if shown && adult {
+                                VStack(spacing: 2) {
+                                    Text(verbatim: Duo.Memo.hotFaces[cards[i]].0).font(.system(size: 26))
+                                    Text(verbatim: Duo.Memo.hotFaces[cards[i]].1).font(.system(size: 9, weight: .semibold))
+                                        .multilineTextAlignment(.center).lineLimit(2).minimumScaleFactor(0.7)
+                                }
+                                .padding(3)
+                            } else if shown {
                                 Text(verbatim: Duo.Memo.faces[cards[i]]).font(.system(size: 34))
                             } else {
                                 Image(systemName: "heart.fill").foregroundStyle(Color.onLove.opacity(0.6))
@@ -473,11 +498,15 @@ struct MemoGame: View {
                     }
                     .buttonStyle(.plain)
                     .disabled(!myTurn || s.owner[i] != nil || first == i)
-                    .accessibilityLabel(shown ? Duo.Memo.faces[cards[i]] : "Закрытая карточка")
+                    .accessibilityLabel(shown ? (adult ? Duo.Memo.hotFaces[cards[i]].1 : Duo.Memo.faces[cards[i]]) : "Закрытая карточка")
                 }
             }
             .animation(.spring(duration: 0.4, bounce: 0.2), value: s.last)
             .animation(.spring(duration: 0.4, bounce: 0.2), value: first)
+            if adult, s.last.count == 2, let who = s.owner[s.last[0]] {
+                Text(verbatim: "\(who == game.mine ? "Ты нашёл(ла)" : "\(Thoughts.pronoun) нашёл(ла)") пару «\(Duo.Memo.hotFaces[cards[s.last[0]]].1)» — выполняет \(who == game.mine ? Thoughts.pronoun : "ты") 😏")
+                    .font(.headline).multilineTextAlignment(.center)
+            }
             Text(verbatim: "Пары: ты \(s.count(game.mine)) · \(Thoughts.pronoun) \(s.count(!game.mine)). Открытые прошлым ходом видны обоим.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
@@ -494,14 +523,17 @@ struct MemoGame: View {
 // MARK: - Сапёр на двоих
 
 struct MinesGame: View {
+    var adult = false
     @State private var rows: [PairSpace.Item] = []
     @State private var error: String?
 
     private static let digits: [Color] = [.clear, .blue, .green, .red, .purple, .orange, .teal, .pink, .gray]
 
     var body: some View {
-        DuoScreen(title: "Сапёр на двоих", subtitle: "Открывайте клетки по очереди. Кто попал на мину — проиграл", icon: "burst.fill",
-                  kind: "play_mines", rows: $rows, error: $error, result: { Duo.Mines.result($0, rows) }) { game, myTurn in
+        DuoScreen(title: adult ? "Сапёр-соблазн" : "Сапёр на двоих",
+                  subtitle: adult ? "Мина — горячее задание, игра идёт дальше. Меньше мин — победа" : "Открывайте клетки по очереди. Кто попал на мину — проиграл",
+                  icon: adult ? "flame" : "burst.fill", kind: "play_mines", mode: adult ? "adult" : "",
+                  rows: $rows, error: $error, result: { Duo.Mines.result($0, rows) }) { game, myTurn in
             let s = Duo.Mines.state(game, rows)
             let side = Duo.Mines.side
             VStack(spacing: 3) {
@@ -534,6 +566,11 @@ struct MinesGame: View {
                 }
             }
             .animation(.snappy, value: s.open)
+            if adult, let boom = s.boom, let by = s.boomBy {
+                Text(verbatim: "💥 \(by == game.mine ? "Ты подорвался(лась)" : "\(Thoughts.pronoun) подорвался(лась)"): \(HotGames.mineTasks[boom % HotGames.mineTasks.count])")
+                    .font(.headline).multilineTextAlignment(.center)
+                Text(verbatim: "Мин: ты \(s.hits[game.mine ? 0 : 1]) · \(Thoughts.pronoun) \(s.hits[game.mine ? 1 : 0])").font(.subheadline.weight(.bold))
+            }
             Text(verbatim: "Мин: \(Duo.Mines.count). Цифра — сколько мин вокруг клетки. Первый ход всегда безопасный.")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
