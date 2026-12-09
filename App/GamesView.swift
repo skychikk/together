@@ -63,6 +63,7 @@ struct GamesView: View {
                 MoreGames.check()
                 NightGames.check()
                 RoomMore.check()
+                NightLog.check()
                 Habits.check()
                 while !Task.isCancelled, store.pair != nil {
                     if let fresh = await Games.refresh() { rows = fresh }
@@ -349,6 +350,8 @@ func adultEntries(rows: [PairSpace.Item] = []) -> [GameEntry] {
         GameEntry(title: "Фанты", subtitle: "Задай или торгуйся", icon: "envelope.open.badge.clock", group: .act) { AnyView(ForfeitGame()) },
         GameEntry(title: "Покер на раздевание", subtitle: "Рядом: 5 карт", icon: "suit.spade.fill", group: .guess) { AnyView(PokerGame()) },
         GameEntry(title: "Квест-свидание", subtitle: "Шаг за шагом", icon: "map.circle.fill", group: .act) { AnyView(QuestGame()) },
+        GameEntry(title: "Бинго ночи", subtitle: "Своя карта 4×4", icon: "square.grid.4x3.fill", group: .act) { AnyView(BingoGame()) },
+        GameEntry(title: "Дневник ночей", subtitle: "Звёзды, теги, заметки", icon: "book.closed.fill", group: .tell) { AnyView(DiaryGame()) },
     ]
 }
 
@@ -483,6 +486,7 @@ private struct AdultRoom: View {
                 let list = adultEntries(rows: rows)
                 Text("Только для вас двоих. Ответы партнёра откроются после твоих.")
                     .font(.subheadline).foregroundStyle(.white.opacity(0.7))
+                if Games.adultUnlocked { WantSlider(version: version) }
                 let waiting = list.filter { $0.status?.needsYou == true }
                 if !waiting.isEmpty {
                     gameSection("Ждут тебя", "bell.badge.fill")

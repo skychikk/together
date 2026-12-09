@@ -71,6 +71,8 @@ enum Inbox {
             case "play_dice": add(item, "dice.fill", "\(who(item)) бросил(а) кубики: \(item.title)", tab: 2)
             case "play_xomove", "play_fourmove", "play_seaboard", "play_seashot", "play_seaxboard", "play_seaxshot", "play_quizans", "play_round": break
             case "play_verdict": add(item, "checkmark.seal.fill", item.title == "yes" ? "Рисунок угадан верно ✅" : "Ответ к рисунку неверный ❌", tab: 2)
+            case "play_want": add(item, "heart.fill", "«Хочу тебя»: \(item.title)/10", tab: 2)
+            case "play_diary": add(item, "book.closed.fill", "\(who(item)) записал(а) ночь в дневник", tab: 2)
             default: add(item, "gamecontroller.fill", "\(who(item)) ответил(а) в «Играх»", tab: 2)
             }
         }
