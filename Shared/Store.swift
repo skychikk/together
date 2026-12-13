@@ -52,6 +52,7 @@ final class Store: ObservableObject {
             guard isCurrentScope else { return }
             Store.defaults.set(pair, forKey: "pair")
             if pair != oldValue {
+                PairLog.note("Код пары сменился: \(oldValue.map { String($0.prefix(8)) } ?? "нет") → \(pair.map { String($0.prefix(8)) } ?? "нет"), имя партнёра стёрто")
                 // Другой партнёр — забываем профиль и касания прежнего.
                 for key in ["partner.name", "partner.avatar", "partner.avatarMs", "partnerThought", "partnerThoughtKind", "thought.seen"] {
                     Store.defaults.removeObject(forKey: key)
@@ -274,5 +275,26 @@ extension UIImage {
         return UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
             draw(in: CGRect(origin: .zero, size: newSize))
         }
+    }
+}
+
+/// Журнал «куда пропал партнёр»: последние события про пару и профиль, виден в окне «Пара».
+enum PairLog {
+    static let key = "pairSpace.log"
+
+    static func note(_ text: String) {
+        let d = Store.defaults
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "ru_RU")
+        f.dateFormat = "dd.MM HH:mm:ss"
+        let line = f.string(from: .now) + " — " + text
+        d.set(Array(((d.stringArray(forKey: key) ?? []) + [line]).suffix(20)), forKey: key)
+    }
+
+    /// Кратко о главном: есть ли код пары, своё имя и имя партнёра.
+    static var state: String {
+        let d = Store.defaults
+        func has(_ k: String) -> String { (d.string(forKey: k) ?? "").isEmpty ? "нет" : "есть" }
+        return "пара \(has("pair")), моё имя \(has("pairSpace.profile.name")), имя партнёра \(has("partner.name")), код телефона \(has("pairSpace.device"))"
     }
 }

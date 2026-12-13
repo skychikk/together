@@ -96,15 +96,39 @@ enum PairSpace {
     }
 
     @MainActor private static var syncing = false
+    @MainActor private static var syncStarted = Date.distantPast
+    @MainActor private static var stuckLogged = false
+    @MainActor private static var emptyLogged = false
+
+    /// Пишет итог обмена в окно «Пара», а в журнал — только когда итог поменялся.
+    private static func setStatus(_ text: String) {
+        if Store.defaults.string(forKey: statusKey) != text { PairLog.note(text) }
+        Store.defaults.set(text, forKey: statusKey)
+    }
 
     /// Обмен профилями: отправляет своё имя и аватарку (раз в день и при изменении) и забирает профиль партнёра.
     /// Возвращает true, если профиль партнёра обновился. Два обмена сразу не идут: иначе они видят
     /// половину чужих изменений и ложно решают, что код устройства общий.
     @MainActor @discardableResult
     static func syncProfiles() async -> Bool {
-        guard !syncing else { return false }
+        guard !syncing else {
+            let seconds = Int(Date.now.timeIntervalSince(syncStarted))
+            if seconds > 90, !stuckLogged { stuckLogged = true; PairLog.note("Обмен профилями завис: идёт уже \(seconds) с") }
+            return false
+        }
         syncing = true
+        syncStarted = .now
+        stuckLogged = false
+        let empty = (Store.defaults.string(forKey: "partner.name") ?? "").isEmpty
+        if empty, !emptyLogged, Store.defaults.string(forKey: "pair") != nil {
+            emptyLogged = true
+            PairLog.note("Имени партнёра нет («Ждём») — пробую скачать: \(PairLog.state)")
+        }
         let result = await exchangeProfiles()
+        if empty, !(Store.defaults.string(forKey: "partner.name") ?? "").isEmpty {
+            emptyLogged = false
+            PairLog.note("Имя партнёра вернулось ✓")
+        }
         syncing = false
         return result
     }
@@ -125,7 +149,7 @@ enum PairSpace {
         }
         let rows: [Item]
         do { rows = try await list("room", pair: pair) } catch {
-            d.set("Нет связи с общим хранилищем: \(error.localizedDescription)", forKey: statusKey)
+            setStatus("Нет связи с общим хранилищем: \(error.localizedDescription)")
             return false
         }
         guard d.string(forKey: "pair") == pair else { return false }
@@ -134,6 +158,7 @@ enum PairSpace {
         let mySlot = slot("profile", in: pair)
         if rows.contains(where: { $0.kind == "room_profile" && $0.mine && ($0.id != mySlot || (d.string(forKey: sentKey) == stamp && $0.title != name)) }) {
             d.set(UUID().uuidString, forKey: "pairSpace.device")
+            PairLog.note("Мой профиль на сервере выглядит чужим — заведён новый код телефона")
             for key in d.dictionaryRepresentation().keys where key.hasPrefix("pairSpace.\(pair).") { d.removeObject(forKey: key) }
             d.set("Исправлен общий код устройства — профиль отправлен заново (\(Date.now.formatted(date: .abbreviated, time: .shortened)))", forKey: "pairSpace.lastFix")
             return await exchangeProfiles()
@@ -151,10 +176,10 @@ enum PairSpace {
         let other = all.first { !$0.mine && $0.body == partnerRole } ?? all.first { !$0.mine }
             ?? all.first { $0.body == partnerRole && partnerRole != nil }
         guard let other else {
-            d.set("Профиль партнёра ещё не пришёл: на втором телефоне откройте приложение. Записей профилей: \(rows.filter { $0.kind == "room_profile" }.count), моих: \(rows.filter { $0.kind == "room_profile" && $0.mine }.count)", forKey: statusKey)
+            setStatus("Профиль партнёра ещё не пришёл: на втором телефоне откройте приложение. Записей профилей: \(rows.filter { $0.kind == "room_profile" }.count), моих: \(rows.filter { $0.kind == "room_profile" && $0.mine }.count)")
             return false
         }
-        d.set("Профиль партнёра получен ✓", forKey: statusKey)
+        setStatus("Профиль партнёра получен ✓")
         var changed = d.string(forKey: "partner.name") != other.title
         d.set(other.title, forKey: "partner.name")
         if d.double(forKey: "partner.avatarMs") != Double(other.created_ms) {

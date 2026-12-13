@@ -38,7 +38,10 @@ struct TogetherAccountProfile: Codable, Equatable {
         // узнавать свои записи (профиль, ответы), а у партнёра всплывает «Ждём».
         if prefs.string(forKey: "pairSpace.device") == nil { prefs.set(device, forKey: "pairSpace.device") }
         var forget = ["importantDates", "partnerThought", "partnerThoughtKind", "thought.seen"]
-        if !samePair { forget += ["partner.name", "partner.avatar", "partner.avatarMs"] }  // та же пара — партнёр тот же
+        if !samePair {
+            forget += ["partner.name", "partner.avatar", "partner.avatarMs"]
+            PairLog.note("Вход/выход из аккаунта с другим кодом пары — имя партнёра стёрто")
+        }  // та же пара — партнёр тот же
         for key in forget { prefs.removeObject(forKey: key) }
         for kind in ["mood", "moodAt", "note", "noteAt"] {
             for role in ["boy", "girl"] { prefs.removeObject(forKey: kind + "-" + role) }

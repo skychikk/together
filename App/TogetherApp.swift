@@ -8,6 +8,7 @@ struct TogetherApp: App {
     @AppStorage(Theme.appearanceKey, store: Store.defaults) private var appearance = "system"
 
     init() {
+        PairLog.note("Запуск: \(PairLog.state)")
         StateBackup.restoreIfNeeded()  // до TogetherAccount: он читает аккаунт из настроек
         Theme.hideKeyboard = { UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil) }
     }
@@ -550,6 +551,14 @@ struct PairView: View {
                             }
                             if let fix = Store.defaults.string(forKey: "pairSpace.lastFix") {
                                 Text(verbatim: fix).font(.caption2).foregroundStyle(.secondary)
+                            }
+                            if let log = Store.defaults.stringArray(forKey: PairLog.key), !log.isEmpty {
+                                DisclosureGroup("Журнал (для Claude)") {
+                                    Text(verbatim: log.reversed().joined(separator: "\n"))
+                                        .font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .leading).textSelection(.enabled)
+                                }
+                                .font(.caption.weight(.semibold))
                             }
                             Button {
                                 Task {

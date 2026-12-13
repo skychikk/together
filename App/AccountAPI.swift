@@ -249,7 +249,9 @@ enum StateBackup {
     /// При запуске: если у телефона нет даже своего кода устройства — папка пустая после переустановки, возвращаем копию.
     static func restoreIfNeeded() {
         let prefs = Store.defaults
-        guard prefs.string(forKey: "pairSpace.device") == nil, let state = read() else { return }
+        guard prefs.string(forKey: "pairSpace.device") == nil else { return }
+        guard let state = read() else { PairLog.note("Настройки пустые, копии в Связке ключей нет"); return }
         for (name, value) in state where keys.contains(name) { prefs.set(value, forKey: name) }
+        PairLog.note("Настройки были пустые — вернул копию из Связки ключей: \(PairLog.state)")
     }
 }
