@@ -109,9 +109,8 @@ private struct TogetherHome: View {
                     _ = await withTimeout(20, "касания") { await Thoughts.refresh() }
                     if let kind = Thoughts.takeNew() { show(Thoughts.title, strong: kind.id == "buzz") }
                     store.partnerThought = Thoughts.recent()
-                    if let alert = await withTimeout(25, "в сети и чувства", { await Feelings.refresh() }) ?? nil {
-                        show(alert.text, strong: alert.strong)
-                    }
+                    let feelings = await withTimeout(25, "в сети и чувства") { await Feelings.refresh() }
+                    if let alert = feelings.flatMap({ $0 }) { show(alert.text, strong: alert.strong) }
                     _ = await withTimeout(20, "геопозиция") { try? await Feelings.shareLocation() }
                     store.cloudVersion += 1
                 }

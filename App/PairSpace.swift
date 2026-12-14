@@ -212,10 +212,11 @@ enum PairSpace {
 /// Ждёт работу не дольше `seconds`, иначе бросает её и возвращает nil. Нужно для проверки раз в 8 с:
 /// без этого один зависший шаг (например, геопозиция без ответа) навсегда останавливал обмен профилями — «Ждём».
 /// Группа задач тут не подходит: она ждёт всех, а зависшая работа может не реагировать на отмену.
+private final class TimeoutOnce { var done = false }
+
 @MainActor
 func withTimeout<T>(_ seconds: Double, _ label: String, _ work: @escaping @MainActor () async -> T) async -> T? {
-    final class Once { var done = false }
-    let once = Once()
+    let once = TimeoutOnce()
     return await withCheckedContinuation { (finish: CheckedContinuation<T?, Never>) in
         let job = Task { @MainActor in
             let value = await work()
