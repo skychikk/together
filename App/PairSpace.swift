@@ -124,7 +124,8 @@ enum PairSpace {
             emptyLogged = true
             PairLog.note("Имени партнёра нет («Ждём») — пробую скачать: \(PairLog.state)")
         }
-        let result = await exchangeProfiles()
+        // Не дольше 45 с: иначе `syncing` остаётся true навсегда и обмен больше не запускается.
+        let result = await withTimeout(45, "обмен профилями") { await exchangeProfiles() } ?? false
         if empty, !(Store.defaults.string(forKey: "partner.name") ?? "").isEmpty {
             emptyLogged = false
             PairLog.note("Имя партнёра вернулось ✓")
@@ -205,6 +206,29 @@ enum PairSpace {
         let id = UUID()
         Store.defaults.set(id.uuidString, forKey: storageKey)
         return id
+    }
+}
+
+/// Ждёт работу не дольше `seconds`, иначе бросает её и возвращает nil. Нужно для проверки раз в 8 с:
+/// без этого один зависший шаг (например, геопозиция без ответа) навсегда останавливал обмен профилями — «Ждём».
+/// Группа задач тут не подходит: она ждёт всех, а зависшая работа может не реагировать на отмену.
+@MainActor
+func withTimeout<T>(_ seconds: Double, _ label: String, _ work: @escaping @MainActor () async -> T) async -> T? {
+    final class Once { var done = false }
+    let once = Once()
+    return await withCheckedContinuation { (finish: CheckedContinuation<T?, Never>) in
+        let job = Task { @MainActor in
+            let value = await work()
+            if !once.done { once.done = true; finish.resume(returning: value) }
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(seconds))
+            guard !once.done else { return }
+            once.done = true
+            job.cancel()
+            PairLog.note("Шаг «\(label)» не ответил за \(Int(seconds)) с — пропущен")
+            finish.resume(returning: nil)
+        }
     }
 }
 

@@ -104,12 +104,15 @@ private struct TogetherHome: View {
         .task {
             while !Task.isCancelled {
                 if scenePhase == .active, store.pair != nil {
-                    await Thoughts.refresh()
+                    // Профиль партнёра первым, и у каждого шага свой предел: один зависший шаг не держит остальные.
+                    _ = await PairSpace.syncProfiles()
+                    _ = await withTimeout(20, "касания") { await Thoughts.refresh() }
                     if let kind = Thoughts.takeNew() { show(Thoughts.title, strong: kind.id == "buzz") }
                     store.partnerThought = Thoughts.recent()
-                    _ = await PairSpace.syncProfiles()
-                    if let alert = await Feelings.refresh() { show(alert.text, strong: alert.strong) }
-                    try? await Feelings.shareLocation()
+                    if let alert = await withTimeout(25, "в сети и чувства", { await Feelings.refresh() }) ?? nil {
+                        show(alert.text, strong: alert.strong)
+                    }
+                    _ = await withTimeout(20, "геопозиция") { try? await Feelings.shareLocation() }
                     store.cloudVersion += 1
                 }
                 do { try await Task.sleep(for: .seconds(8)) } catch { break }
