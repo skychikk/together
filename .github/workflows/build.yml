@@ -1,4 +1,4 @@
-﻿# РЎР±РѕСЂРєР° СѓСЃС‚Р°РЅРѕРІРѕС‡РЅРѕРіРѕ Р°СЂС…РёРІР° iOS РґР»СЏ Sideloadly.
+# Сборка установочного архива iOS для Sideloadly.
 name: Build IPA
 on:
   push:
@@ -9,7 +9,7 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
-      - name: РРјСЏ Рё РЅРѕРјРµСЂ СЃР±РѕСЂРєРё
+      - name: Имя и номер сборки
         shell: bash
         run: |
           if [[ "$GITHUB_REF_NAME" =~ ^codex/together-v([0-9]+)$ ]]; then
@@ -20,13 +20,13 @@ jobs:
             echo "IPA_NAME=Together" >> "$GITHUB_ENV"
             echo "IPA_VERSION=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
           fi
-      - name: РџСЂРѕРІРµСЂРєР° РјР°С‚РµРјР°С‚РёРєРё СЃС‡С‘С‚С‡РёРєР°
+      - name: Проверка математики счётчика
         run: swiftc Shared/Together.swift Tests/main.swift -o check && ./check
-      - name: Р“РµРЅРµСЂР°С†РёСЏ Xcode-РїСЂРѕРµРєС‚Р°
+      - name: Генерация Xcode-проекта
         run: brew install xcodegen && xcodegen generate
-      - name: РЎР±РѕСЂРєР° Р±РµР· РїРѕРґРїРёСЃРё
+      - name: Сборка без подписи
         run: xcodebuild -project Together.xcodeproj -target Together -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CURRENT_PROJECT_VERSION="$IPA_VERSION" build
-      - name: РЈРїР°РєРѕРІРєР° РІ .ipa
+      - name: Упаковка в .ipa
         run: |
           APP=build/Release-iphoneos/Together.app
           codesign -f -s - --entitlements Widget/TogetherWidget.entitlements "$APP/PlugIns/TogetherWidget.appex"
