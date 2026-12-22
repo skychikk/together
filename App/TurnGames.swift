@@ -677,6 +677,9 @@ struct SeaBattleGame: View {
     private func battle(_ game: PairSpace.Item, _ s: Sea.State) -> some View {
         let hits = s.fire.map { $0.values.filter { $0 == .hit }.count }
         let misses = s.fire.map { $0.values.filter { $0 != .hit }.count }
+        // Только в ветке cheat: видны корабли партнёра. Не в игре на раздевание и не в игре со ставкой.
+        let reveal = game.body != "strip"
+            && !rows.contains { $0.kind == "play_stake" && $0.body == game.id.uuidString }
         return VStack(spacing: 14) {
             let text = s.won == 0 ? "Ты победил(а)! 🎉" : s.won == 1 ? "\(Thoughts.pronoun) победил(а) 😏"
                 : s.myTurn ? "Твой ход — жми на клетку" : "Стреляет \(Thoughts.pronoun)…"
@@ -692,7 +695,7 @@ struct SeaBattleGame: View {
             if s.weapons && !s.over { weaponPicker(s) }
             VStack(spacing: 8) {
                 Text(verbatim: "Поле: \(Thoughts.pronoun)").font(.headline)
-                SeaGrid(look: { i in enemyCell(i, s) }, tap: s.myTurn ? { i in shoot(i, game, s) } : nil)
+                SeaGrid(look: { i in enemyCell(i, s, reveal: reveal) }, tap: s.myTurn ? { i in shoot(i, game, s) } : nil)
             }
             .card()
             myField(s)
@@ -734,7 +737,7 @@ struct SeaBattleGame: View {
         act($rows, $error) { try await TurnPlay.send("play_seaxshot", title: "\(kind):\(i)", body: game.id.uuidString) }
     }
 
-    private func enemyCell(_ i: Int, _ s: Sea.State) -> SeaGrid.Cell {
+    private func enemyCell(_ i: Int, _ s: Sea.State, reveal: Bool) -> SeaGrid.Cell {
         let scanned = s.radar[0].first { r in abs(r.cell / 10 - i / 10) <= 1 && abs(r.cell % 10 - i % 10) <= 1 }
         let tint = scanned.map { $0.found ? Color.orange.opacity(0.3) : Color.blue.opacity(0.15) } ?? Color.cardFill
         switch s.fire[0][i] {
@@ -745,6 +748,7 @@ struct SeaBattleGame: View {
         case nil:
             if s.spotted[0].contains(i) { return .init(text: "👁", fill: Color.love.opacity(0.2)) }
             if s.over, s.boards[1]?.cells.contains(i) == true { return .init(text: "", fill: Color.love.opacity(0.25)) }
+            if reveal, s.boards[1]?.cells.contains(i) == true { return .init(text: "🚢", fill: Color.green.opacity(0.3)) }
             return .init(text: "", fill: tint)
         }
     }

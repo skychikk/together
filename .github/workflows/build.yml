@@ -12,9 +12,9 @@ jobs:
       - name: Имя и номер сборки
         shell: bash
         run: |
-          if [[ "$GITHUB_REF_NAME" =~ ^codex/together-v([0-9]+)$ ]]; then
+          if [[ "$GITHUB_REF_NAME" =~ ^codex/together-v([0-9]+)(-cheat)?$ ]]; then
             version="${BASH_REMATCH[1]}"
-            echo "IPA_NAME=Together-v$version" >> "$GITHUB_ENV"
+            echo "IPA_NAME=Together-v$version${BASH_REMATCH[2]}" >> "$GITHUB_ENV"
             echo "IPA_VERSION=$version" >> "$GITHUB_ENV"
           else
             echo "IPA_NAME=Together" >> "$GITHUB_ENV"
