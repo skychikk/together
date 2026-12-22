@@ -138,7 +138,7 @@ enum Dates {
 
     static func addIdea(_ text: String) async throws {
         guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
-        try await PairSpace.send("date_idea", title: String(text.prefix(200)), pair: pair)
+        try await PairSpace.send("date_idea", title: String(text.prefix(1000)), pair: pair)
     }
 
     // MARK: Приглашение
@@ -146,7 +146,7 @@ enum Dates {
     /// Моё приглашение одно на телефон (новое заменяет старое). detail — время свидания (секунды).
     static func invite(at date: Date, place: String, note: String) async throws {
         guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
-        try await PairSpace.send("date_invite", title: String(place.prefix(200)), body: String(note.prefix(600)),
+        try await PairSpace.send("date_invite", title: String(place.prefix(1000)), body: String(note.prefix(3000)),
                                  detail: String(Int(date.timeIntervalSince1970)), id: PairSpace.slot("date.invite", in: pair), pair: pair)
     }
 
@@ -171,7 +171,7 @@ enum Dates {
 
     static func markDone(_ idea: Idea, photo: Data?) async throws {
         guard let pair else { throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».") }
-        try await PairSpace.send("date_done", title: String(idea.title.prefix(300)), detail: idea.id, data: photo, pair: pair)
+        try await PairSpace.send("date_done", title: String(idea.title.prefix(1000)), detail: idea.id, data: photo, pair: pair)
     }
 
     /// Обновляет лайки и свои идеи, возвращает все записи свиданий (свежие сверху).

@@ -1307,7 +1307,7 @@ enum Games {
         guard let pair else {
             throw Cloud.Failure(errorDescription: "Сначала подключитесь друг к другу в окне «Пара».")
         }
-        try await PairSpace.send("play_" + kind, title: String(value.prefix(300)), detail: key,
+        try await PairSpace.send("play_" + kind, title: String(value.prefix(1000)), detail: key,
                                  id: PairSpace.slot("play." + key, in: pair), pair: pair)
         change(pair) { own, _ in own[key] = value }
     }

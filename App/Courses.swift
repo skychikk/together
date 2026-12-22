@@ -318,7 +318,7 @@ struct HabitsView: View {
 
     private func bar(_ who: String, _ value: Int, _ top: Int) -> some View {
         HStack(spacing: 8) {
-            Text(verbatim: who).font(.caption.weight(.semibold)).frame(width: 70, alignment: .leading).lineLimit(1)
+            Text(verbatim: who).font(.caption.weight(.semibold)).frame(width: 70, alignment: .leading)
             GeometryReader { geo in
                 Capsule().fill(Color.love.opacity(0.15))
                     .overlay(alignment: .leading) {

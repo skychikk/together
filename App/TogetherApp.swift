@@ -318,7 +318,7 @@ struct CounterView: View {
         VStack(spacing: 2) {
             Text(title).font(.caption2.weight(.bold)).foregroundStyle(.secondary)
             Text(verbatim: value).font(.system(.subheadline, design: .rounded).weight(.bold))
-                .foregroundStyle(color).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                .foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(.vertical, 8).padding(.horizontal, 4)
@@ -333,7 +333,7 @@ struct CounterView: View {
                 VStack(alignment: .leading, spacing: 6) {
                     Text("моё настроение").font(.caption2.weight(.bold)).opacity(0.9)
                     Text(mine.map { "\($0.emoji) \($0.text(for: Store.role))" } ?? "Выбрать ✨")
-                        .font(.headline).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                        .font(.headline).fixedSize(horizontal: false, vertical: true)
                         .frame(minHeight: 30, alignment: .leading)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
@@ -414,7 +414,7 @@ struct CounterView: View {
                             Text(kind.emoji).font(.title2)
                             Text(sent == kind.id ? "💕" : kind.button)
                                 .font(.system(size: 11, weight: .semibold, design: .rounded))
-                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                                .fixedSize(horizontal: false, vertical: true)
                                 .multilineTextAlignment(.center)
                         }
                         .frame(maxWidth: .infinity, minHeight: 58, maxHeight: .infinity)
@@ -994,8 +994,8 @@ struct CoupleHeader: View {
                 }
                 .animation(.spring(response: 0.4, dampingFraction: 0.7), value: online)
             }
-            Text(verbatim: name).font(.subheadline.weight(.bold)).lineLimit(1)
-            Text(verbatim: line).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: name).font(.subheadline.weight(.bold)).multilineTextAlignment(.center)
+            Text(verbatim: line).font(.caption2.weight(.semibold)).foregroundStyle(.secondary).multilineTextAlignment(.center)
         }
         .frame(width: 110)
     }
@@ -1040,7 +1040,7 @@ private struct TodayStrip: View {
                 chip("questionmark.bubble.fill", question, "вопрос дня") { store.openTab = 1 }
             }
             .fixedSize(horizontal: false, vertical: true)
-            Text(Questions.today()).font(.subheadline).foregroundStyle(.secondary).lineLimit(2)
+            Text(Questions.today()).font(.subheadline).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Text("Серия — сколько дней подряд вы оба отвечаете на вопрос дня")
                 .font(.caption2).foregroundStyle(.secondary)
@@ -1068,10 +1068,10 @@ private struct TodayStrip: View {
         Button(action: action) {
             VStack(spacing: 4) {
                 Image(systemName: icon).font(.title3).foregroundStyle(Color.love)
-                Text(verbatim: value).font(.subheadline.weight(.bold)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                Text(verbatim: value).font(.subheadline.weight(.bold)).fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
                     .contentTransition(.numericText())
-                Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).lineLimit(1)
+                Text(verbatim: caption).font(.caption2).foregroundStyle(.secondary).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }

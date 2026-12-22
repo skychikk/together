@@ -174,7 +174,7 @@ struct DiceGame: View {
 
     private func die(_ text: String) -> some View {
         Text(verbatim: text)
-            .font(.headline).multilineTextAlignment(.center).minimumScaleFactor(0.6)
+            .font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 90)
             .padding(8)
             .background(Theme.current.gradient, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

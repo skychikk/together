@@ -306,7 +306,7 @@ private struct DoneRow: View {
             .frame(width: 56, height: 56)
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             VStack(alignment: .leading, spacing: 3) {
-                Text(verbatim: item.title).font(.subheadline.weight(.semibold)).lineLimit(2)
+                Text(verbatim: item.title).font(.subheadline.weight(.semibold))
                 Text(item.date, format: .dateTime.day().month(.wide).year()).font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)

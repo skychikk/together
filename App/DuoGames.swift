@@ -452,7 +452,7 @@ struct StakeCard: View {
                     HStack {
                         TextField("Если выиграю, ты…", text: $draft).cuteInput()
                         Button("Поставить") {
-                            let wish = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(150))
+                            let wish = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
                             draft = ""
                             act($rows, $error) { try await TurnPlay.send("play_stake", title: wish, body: game.id.uuidString) }
                         }

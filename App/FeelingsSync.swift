@@ -30,7 +30,7 @@ extension Feelings {
     }
 
     static func sendCompliment(_ text: String) async throws {
-        try await put("feel_compliment", title: String(text.prefix(120)))
+        try await put("feel_compliment", title: String(text.prefix(1000)))
     }
 
     static func askSupport() async throws {

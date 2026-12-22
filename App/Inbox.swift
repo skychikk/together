@@ -156,7 +156,7 @@ struct InboxView: View {
                                     .background(Color.love.opacity(0.12), in: Circle())
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(verbatim: event.text).font(.subheadline.weight(.semibold))
-                                        .multilineTextAlignment(.leading).lineLimit(3)
+                                        .multilineTextAlignment(.leading)
                                     Text(event.date, format: .relative(presentation: .named)).font(.caption).foregroundStyle(.secondary)
                                 }
                                 Spacer(minLength: 0)

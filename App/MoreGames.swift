@@ -402,7 +402,7 @@ struct HotNoteGame: View {
         Task {
             defer { busy = false }
             do {
-                try await PairSpace.send("signal_letter", title: "🔥 Горячая записка", body: String(message.prefix(750)), pair: pair)
+                try await PairSpace.send("signal_letter", title: "🔥 Горячая записка", body: String(message.prefix(3000)), pair: pair)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 text = ""
                 sent = true

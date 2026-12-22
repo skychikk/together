@@ -296,7 +296,7 @@ struct FantasyGame: View {
             Text("Загадай фантазию").font(.headline)
             TextField("Например: ночь в отеле с повязкой на глазах", text: $draft, axis: .vertical).lineLimit(1...4).cuteInput()
             Button {
-                let text = String(trimmed(draft).prefix(280))
+                let text = String(trimmed(draft).prefix(1000))
                 draft = ""
                 act($rows, $error) { try await TurnPlay.send("play_fant", title: text) }
             } label: { Label("Загадать", systemImage: "lock.fill").wideButton() }
@@ -393,7 +393,7 @@ struct FantasyGame: View {
                 } else if f.questions.count < HotGames.maxQuestions {
                     TextField("Вопрос «да/нет»: это в спальне?", text: $question).cuteInput()
                     Button {
-                        let q = String(trimmed(question).prefix(200))
+                        let q = String(trimmed(question).prefix(1000))
                         question = ""
                         act($rows, $error) { try await TurnPlay.send("play_fantq", title: q, body: game.id.uuidString) }
                     } label: { Label("Спросить", systemImage: "questionmark").wideButton() }
@@ -402,7 +402,7 @@ struct FantasyGame: View {
                 }
                 TextField("Твоя догадка — одна попытка", text: $guess).cuteInput()
                 Button {
-                    let g = String(trimmed(guess).prefix(200))
+                    let g = String(trimmed(guess).prefix(1000))
                     guess = ""
                     act($rows, $error) { try await TurnPlay.send("play_fantguess", title: g, body: game.id.uuidString) }
                 } label: { Label("Угадать", systemImage: "sparkles").wideButton() }

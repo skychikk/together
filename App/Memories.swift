@@ -40,7 +40,7 @@ enum Memories {
     }
 
     static func addMemory(caption: String, day: Date, photo: Data) async throws {
-        try await PairSpace.send("memory_photo", title: String(caption.prefix(300)), detail: dayFormat.string(from: day),
+        try await PairSpace.send("memory_photo", title: String(caption.prefix(1000)), detail: dayFormat.string(from: day),
                                  data: photo, pair: try pair)
     }
 
@@ -58,7 +58,7 @@ enum Memories {
     }
 
     static func addPlan(_ list: String, text: String) async throws {
-        try await PairSpace.send("plan_" + list, title: String(text.prefix(300)), pair: try pair)
+        try await PairSpace.send("plan_" + list, title: String(text.prefix(1000)), pair: try pair)
     }
 
     static func toggle(_ item: PairSpace.Item) async throws {

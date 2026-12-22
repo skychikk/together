@@ -204,7 +204,7 @@ struct PairMessages: View {
         } label: {
             VStack(spacing: 4) {
                 Text(kind.emoji).font(.title2)
-                Text(kind.button).font(.caption2).lineLimit(2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
+                Text(kind.button).font(.caption2).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
         }
@@ -298,6 +298,10 @@ private struct PairMessageComposer: View {
                     TextField(kind == .letter || kind == .secret || kind == .openwhen ? "Напиши что-нибудь тёплое" : "Подпись", text: $text, axis: .vertical)
                         .lineLimit(3...8)
                         .cuteInput()
+                    if text.count > Self.limit {
+                        Text("Слишком длинно: \(text.count) из \(Self.limit) символов. Раздели на два послания.")
+                            .font(.caption).foregroundStyle(.red)
+                    }
                     if loading || busy { ProgressView() }
                     if let error { Text(error).foregroundStyle(.red) }
                 }
@@ -309,7 +313,7 @@ private struct PairMessageComposer: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Отмена") { dismiss() }.disabled(busy) }
-                ToolbarItem(placement: .confirmationAction) { Button("Отправить", action: send).disabled(!ready || busy || loading) }
+                ToolbarItem(placement: .confirmationAction) { Button("Отправить", action: send).disabled(!ready || busy || loading || text.count > Self.limit) }
             }
             .task(id: photo) {
                 guard let photo else { loading = false; return }
@@ -328,6 +332,8 @@ private struct PairMessageComposer: View {
         }
     }
 
+    private static let limit = 3000
+
     private var ready: Bool {
         kind == .letter || kind == .secret || kind == .openwhen ? !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty : data != nil
     }
@@ -339,10 +345,10 @@ private struct PairMessageComposer: View {
             defer { busy = false }
             do {
                 if kind == .openwhen {
-                    try await PairSpace.send("signal_openwhen", title: OpenWhen.title(when), body: String(text.prefix(2000)),
+                    try await PairSpace.send("signal_openwhen", title: OpenWhen.title(when), body: String(text.prefix(Self.limit)),
                                              detail: when, date: when == OpenWhen.date ? openDate : .now, id: messageID, pair: pair)
                 } else {
-                    try await PairSpace.send("signal_" + kind.rawValue, title: kind.title, body: String(text.prefix(750)),
+                    try await PairSpace.send("signal_" + kind.rawValue, title: kind.title, body: String(text.prefix(Self.limit)),
                                              data: data, id: messageID, pair: pair)
                 }
                 dismiss()

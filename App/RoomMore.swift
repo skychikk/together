@@ -191,7 +191,7 @@ struct FlirtGame: View {
         guard let pair = store.pair, !text.isEmpty else { return }
         Task {
             do {
-                try await PairSpace.send("feel_flirt", title: String(text.prefix(200)), pair: pair)
+                try await PairSpace.send("feel_flirt", title: String(text.prefix(1000)), pair: pair)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 sent = text
                 try? await Task.sleep(for: .seconds(2))
@@ -419,7 +419,7 @@ struct TryListGame: View {
     }
 
     private func add() {
-        let text = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(200))
+        let text = String(draft.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
         draft = ""
         act($rows, $error) { try await TurnPlay.send("play_trylist", title: text) }
     }
@@ -654,7 +654,7 @@ struct ForfeitGame: View {
     }
 
     private func give(_ text: String, answering: PairSpace.Item?) {
-        let task = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(250))
+        let task = String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
         guard !task.isEmpty else { return }
         act($rows, $error) {
             if let answering { try await TurnPlay.send("play_forfeitans", title: "counter", body: answering.id.uuidString) }
@@ -938,7 +938,7 @@ private struct QuestSheet: View {
                     }
                     if steps.count < 6 { Button("Ещё шаг") { steps.append("") } }
                     Button("Отправить свой квест") {
-                        create(String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)), ready.map { String($0.prefix(250)) })
+                        create(String(title.trimmingCharacters(in: .whitespacesAndNewlines).prefix(80)), ready.map { String($0.prefix(600)) })
                         dismiss()
                     }
                     .disabled(title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || ready.count < 2)

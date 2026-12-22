@@ -419,7 +419,7 @@ struct TextAnswerCard: View {
                     .lineLimit(3...6)
                     .cuteInput()
                 Button {
-                    send(String(trimmed.prefix(300)))
+                    send(String(trimmed.prefix(1000)))
                     editing = false
                 } label: { Text("Ответить").wideButton() }
                 .buttonStyle(CuteButtonStyle(filled: true))
@@ -629,7 +629,7 @@ struct CouponGame: View {
         .onDisappear { Store.defaults.set(Date.now.timeIntervalSince1970 * 1000, forKey: GameStatus.seenCoupons) }
         .sheet(isPresented: $giving) {
             CouponSheet { text in
-                act($rows, $error) { try await TurnPlay.send("play_coupon", title: String(text.prefix(120))) }
+                act($rows, $error) { try await TurnPlay.send("play_coupon", title: String(text.prefix(1000))) }
             }
         }
         .confirmationDialog("Погасить купон?", isPresented: Binding(get: { using != nil }, set: { if !$0 { using = nil } }),

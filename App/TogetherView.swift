@@ -42,7 +42,7 @@ struct TogetherView: View {
             .overlay(alignment: .bottom) {
                 if let pending {
                     HStack(spacing: 12) {
-                        Text("Отправлю «\(pending)»").font(.subheadline.weight(.semibold)).lineLimit(1)
+                        Text("Отправлю «\(pending)»").font(.subheadline.weight(.semibold))
                         Button("Отменить") {
                             pendingTask?.cancel()
                             self.pending = nil
@@ -188,7 +188,7 @@ struct TogetherView: View {
                     } label: {
                         Label(status.text(for: Store.role), systemImage: status.symbol)
                             .font(.subheadline.weight(.bold))
-                            .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                            .fixedSize(horizontal: false, vertical: true)
                             .padding(.horizontal, 6).padding(.vertical, 8)
                             .frame(maxWidth: .infinity, minHeight: 44)
                             .foregroundStyle(mine == status.id ? Color.onLove : Color.primary)
@@ -210,13 +210,16 @@ struct TogetherView: View {
                 HStack(spacing: 8) {
                     ForEach(Feelings.compliments, id: \.self) { text in
                         Button { send(compliment: text) } label: {
-                            Text(text).font(.subheadline.weight(.semibold)).lineLimit(2)
+                            Text(text).font(.subheadline.weight(.semibold))
                                 .multilineTextAlignment(.leading)
-                                .frame(width: 150, height: 52, alignment: .leading)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(width: 150, alignment: .leading)
+                                .frame(minHeight: 52, maxHeight: .infinity)
                         }
                         .buttonStyle(CuteButtonStyle())
                     }
                 }
+                .fixedSize(horizontal: false, vertical: true)
                 .padding(.vertical, 8).padding(.horizontal, 2)
             }
             HStack {

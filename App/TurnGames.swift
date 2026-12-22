@@ -319,11 +319,11 @@ private struct NewQuizSheet: View {
 
     private func send() {
         busy = true
-        let clean = options.map { $0.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces).prefix(120) }
+        let clean = options.map { $0.replacingOccurrences(of: "\n", with: " ").trimmingCharacters(in: .whitespaces).prefix(500) }
         Task {
             defer { busy = false }
             do {
-                try await TurnPlay.send("play_quiz", title: String(question.trimmingCharacters(in: .whitespacesAndNewlines).prefix(300)),
+                try await TurnPlay.send("play_quiz", title: String(question.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000)),
                                         body: (["\(correct)"] + clean.map(String.init)).joined(separator: "\n"))
                 dismiss()
             } catch { self.error = Oops.text(error) }

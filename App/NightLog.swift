@@ -365,7 +365,7 @@ struct DiaryGame: View {
     }
 
     private func save() {
-        let text = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(1000))
+        let text = String(note.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2500))
         let tags = NightLog.tags.filter { picked.contains($0) }
         let n = stars, d = day
         stars = 0; picked = []; note = ""; day = .now

@@ -22,7 +22,7 @@ enum Ours {
     }
 
     static func send(_ kind: String, title: String, body: String = "", detail: String = "", data: Data? = nil, date: Date = .now) async throws {
-        try await PairSpace.send(kind, title: String(title.prefix(300)), body: String(body.prefix(2000)),
+        try await PairSpace.send(kind, title: String(title.prefix(1000)), body: String(body.prefix(3000)),
                                  detail: String(detail.prefix(600)), data: data, date: date, pair: try pair)
     }
 
@@ -101,8 +101,8 @@ struct OurHub: View {
                     .frame(width: 40, height: 40)
                     .background(Theme.current.gradient, in: Circle())
                 Spacer(minLength: 0)
-                Text(title).font(.subheadline.weight(.bold)).lineLimit(3).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                Text(title).font(.subheadline.weight(.bold)).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).multilineTextAlignment(.leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .frame(maxHeight: .infinity, alignment: .topLeading)
@@ -386,7 +386,7 @@ private struct AddPlaceSheet: View {
                     } label: {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(verbatim: item.name ?? "Место").font(.subheadline.weight(.semibold))
-                            Text(verbatim: item.placemark.title ?? "").font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                            Text(verbatim: item.placemark.title ?? "").font(.caption).foregroundStyle(.secondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }

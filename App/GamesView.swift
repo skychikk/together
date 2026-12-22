@@ -392,10 +392,10 @@ private struct GameTile: View {
                 if let status = entry.status { StatusBadge(status: status) }
             }
             Spacer(minLength: 0)
-            Text(entry.title).font(.subheadline.weight(.bold)).lineLimit(3)
+            Text(entry.title).font(.subheadline.weight(.bold))
                 .multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
-            Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(entry.subtitle).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.leading)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .frame(maxWidth: .infinity, minHeight: 118, maxHeight: .infinity, alignment: .leading)
@@ -414,7 +414,7 @@ private struct ContinueCard: View {
                     .background(Theme.current.gradient, in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("Продолжить").font(.caption.weight(.bold)).foregroundStyle(.secondary)
-                    Text(entry.title).font(.headline).lineLimit(1)
+                    Text(entry.title).font(.headline).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
                 if let status = entry.status { StatusBadge(status: status) }
@@ -585,7 +585,7 @@ struct Sender: ViewModifier {
 
 func choice(_ title: String, picked: Bool, action: @escaping () -> Void) -> some View {
     Button(action: action) {
-        Text(verbatim: title).font(.headline).multilineTextAlignment(.center).lineLimit(3).minimumScaleFactor(0.85)
+        Text(verbatim: title).font(.headline).multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             .frame(maxWidth: .infinity, minHeight: 40, maxHeight: .infinity)
     }
     .buttonStyle(CuteButtonStyle(filled: picked))
@@ -914,7 +914,7 @@ private struct TruthDareGame: View {
             defer { busy = false }
             do {
                 try await PairSpace.send(kind, title: String(question.prefix(300)),
-                                         body: String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(2000)), pair: pair)
+                                         body: String(text.trimmingCharacters(in: .whitespacesAndNewlines).prefix(3000)), pair: pair)
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
                 answer = ""
                 card = nil
@@ -930,7 +930,7 @@ private struct TruthDareGame: View {
         guard !text.isEmpty else { return }
         Task {
             do {
-                try await PairSpace.send("play_truth", title: item.title, body: String(text.prefix(2000)), id: item.id, pair: pair)
+                try await PairSpace.send("play_truth", title: item.title, body: String(text.prefix(3000)), id: item.id, pair: pair)
                 await load()
             } catch {
                 Oops.retry = { save(item) }
