@@ -63,6 +63,7 @@ enum Inbox {
             case "play_xo": add(item, "number", "\(who(item)) зовёт в крестики-нолики", tab: 2)
             case "play_four": add(item, "circle.grid.3x3.fill", "\(who(item)) зовёт в «Четыре в ряд»", tab: 2)
             case "play_sea", "play_seax": add(item, "scope", "\(who(item)) зовёт в морской бой", tab: 2)
+            case "play_seaxpeek": add(item, "eye.fill", "\(who(item)) подглядывал(а) за твоими кораблями 👀", tab: 2)
             case "play_quiz": add(item, "brain.head.profile", "Новый вопрос викторины: «\(item.title)»", tab: 2)
             case "play_hotcold": add(item, "thermometer.sun.fill", "\(who(item)) загадал(а) место — найди!", tab: 2)
             case "play_hcguess": add(item, "thermometer.sun.fill", "\(who(item)) ищет загаданное место", tab: 2)

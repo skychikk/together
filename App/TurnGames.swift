@@ -572,8 +572,24 @@ enum Sea {
         return s
     }
 
+    // MARK: подглядывание (v42)
+
+    /// Приписка к полю: «этот телефон умеет показать, что за ним подглядывают». Старые версии её пропускают.
+    static let peekTag = "|peek"
+
+    /// Подглядывать можно, только если поле партнёра отправила версия, которая ему об этом скажет.
+    static func canPeek(_ game: PairSpace.Item, _ rows: [PairSpace.Item]) -> Bool {
+        TurnPlay.moves("play_seaxboard", of: game, in: rows).last { !$0.mine }?.title.hasSuffix(peekTag) == true
+    }
+
+    /// true — подглядывает сейчас, false — подглядывал(а) раньше, nil — ни разу за игру.
+    static func peek(_ game: PairSpace.Item, _ rows: [PairSpace.Item], mine: Bool) -> Bool? {
+        TurnPlay.moves("play_seaxpeek", of: game, in: rows).last { $0.mine == mine }.map { $0.title == "on" }
+    }
+
     static func checkRules() {
         let b = random(mines: true)
+        assert(Board(b.text + peekTag) == b)
         assert(valid(b.ships) && b.mines.count == 2 && Board(b.text) == b)
         assert(!valid([[0, 1, 2, 3]]) && !valid([[0], [11]], partial: true))  // неполный флот, касание углом
         assert(straight([5, 6, 7]) && !straight([8, 9, 10]) && straight([3, 13, 23]))
@@ -662,7 +678,7 @@ struct SeaBattleGame: View {
                 .buttonStyle(CuteButtonStyle())
                 Button {
                     let ready = board
-                    act($rows, $error) { try await TurnPlay.send("play_seaxboard", title: ready.text, body: game.id.uuidString) }
+                    act($rows, $error) { try await TurnPlay.send("play_seaxboard", title: ready.text + Sea.peekTag, body: game.id.uuidString) }
                 } label: { Text("Готово").wideButton() }
                 .buttonStyle(CuteButtonStyle(filled: true))
             }
@@ -677,6 +693,8 @@ struct SeaBattleGame: View {
     private func battle(_ game: PairSpace.Item, _ s: Sea.State) -> some View {
         let hits = s.fire.map { $0.values.filter { $0 == .hit }.count }
         let misses = s.fire.map { $0.values.filter { $0 != .hit }.count }
+        // Корабли открываются только после того, как запись «подглядывает» дошла до сервера: партнёр её увидит.
+        let peeking = !s.over && Sea.canPeek(game, rows) && Sea.peek(game, rows, mine: true) == true
         return VStack(spacing: 14) {
             let text = s.won == 0 ? "Ты победил(а)! 🎉" : s.won == 1 ? "\(Thoughts.pronoun) победил(а) 😏"
                 : s.myTurn ? "Твой ход — жми на клетку" : "Стреляет \(Thoughts.pronoun)…"
@@ -689,10 +707,19 @@ struct SeaBattleGame: View {
             .font(.subheadline.weight(.bold))
             .contentTransition(.numericText())
             .animation(.snappy, value: s.shipsLeft(of: 1) + s.shipsLeft(of: 0))
+            if let now = Sea.peek(game, rows, mine: false) {
+                Label {
+                    Text(verbatim: now && !s.over ? "\(Thoughts.pronoun) сейчас видит твои корабли" : "\(Thoughts.pronoun) подглядывал(а) в этой игре")
+                } icon: { Image(systemName: "eye.fill") }
+                .font(.headline).foregroundStyle(Color.love)
+                .frame(maxWidth: .infinity)
+                .card()
+            }
             if s.weapons && !s.over { weaponPicker(s) }
             VStack(spacing: 8) {
                 Text(verbatim: "Поле: \(Thoughts.pronoun)").font(.headline)
-                SeaGrid(look: { i in enemyCell(i, s) }, tap: s.myTurn ? { i in shoot(i, game, s) } : nil)
+                SeaGrid(look: { i in enemyCell(i, s, peeking: peeking) }, tap: s.myTurn ? { i in shoot(i, game, s) } : nil)
+                if !s.over { peekButton(game, peeking: peeking) }
             }
             .card()
             myField(s)
@@ -701,6 +728,24 @@ struct SeaBattleGame: View {
         .sensoryFeedback(.impact(weight: .heavy), trigger: hits)
         .sensoryFeedback(.impact(weight: .light), trigger: misses)
         .sensoryFeedback(.success, trigger: s.won == 0)
+    }
+
+    @ViewBuilder private func peekButton(_ game: PairSpace.Item, peeking: Bool) -> some View {
+        if Sea.canPeek(game, rows) {
+            Button {
+                act($rows, $error) {
+                    let pair = try TurnPlay.pair
+                    try await PairSpace.send("play_seaxpeek", title: peeking ? "off" : "on", body: game.id.uuidString,
+                                             id: PairSpace.slot("seaxpeek.\(game.id.uuidString)", in: pair), pair: pair)
+                }
+            } label: { Label(peeking ? "Больше не подглядывать" : "Подглядеть", systemImage: peeking ? "eye.slash.fill" : "eye.fill").wideButton() }
+            .buttonStyle(CuteButtonStyle())
+            Text(verbatim: "\(Thoughts.pronoun) увидит, что ты подглядываешь")
+                .font(.caption).foregroundStyle(.secondary)
+        } else {
+            Text(verbatim: "Подглядывать можно, когда у вас обоих v42: начните новую игру после обновления")
+                .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
     }
 
     private func weaponPicker(_ s: Sea.State) -> some View {
@@ -734,7 +779,7 @@ struct SeaBattleGame: View {
         act($rows, $error) { try await TurnPlay.send("play_seaxshot", title: "\(kind):\(i)", body: game.id.uuidString) }
     }
 
-    private func enemyCell(_ i: Int, _ s: Sea.State) -> SeaGrid.Cell {
+    private func enemyCell(_ i: Int, _ s: Sea.State, peeking: Bool) -> SeaGrid.Cell {
         let scanned = s.radar[0].first { r in abs(r.cell / 10 - i / 10) <= 1 && abs(r.cell % 10 - i % 10) <= 1 }
         let tint = scanned.map { $0.found ? Color.orange.opacity(0.3) : Color.blue.opacity(0.15) } ?? Color.cardFill
         switch s.fire[0][i] {
@@ -745,6 +790,7 @@ struct SeaBattleGame: View {
         case nil:
             if s.spotted[0].contains(i) { return .init(text: "👁", fill: Color.love.opacity(0.2)) }
             if s.over, s.boards[1]?.cells.contains(i) == true { return .init(text: "", fill: Color.love.opacity(0.25)) }
+            if peeking, s.boards[1]?.cells.contains(i) == true { return .init(text: "🚢", fill: Color.green.opacity(0.3)) }
             return .init(text: "", fill: tint)
         }
     }
