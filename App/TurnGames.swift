@@ -619,7 +619,7 @@ struct SeaBattleGame: View {
                 } else if s.boards[1] == nil {
                     Text(verbatim: "Ждём, пока \(Thoughts.pronoun) расставит корабли…")
                         .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).card()
-                    myField(s)
+                    myField(game, s)
                 } else {
                     battle(game, s)
                     if game.body == "strip" { HotGames.SeaStripCard(state: s) }
@@ -707,14 +707,6 @@ struct SeaBattleGame: View {
             .font(.subheadline.weight(.bold))
             .contentTransition(.numericText())
             .animation(.snappy, value: s.shipsLeft(of: 1) + s.shipsLeft(of: 0))
-            if let now = Sea.peek(game, rows, mine: false) {
-                Label {
-                    Text(verbatim: now && !s.over ? "\(Thoughts.pronoun) сейчас видит твои корабли" : "\(Thoughts.pronoun) подглядывал(а) в этой игре")
-                } icon: { Image(systemName: "eye.fill") }
-                .font(.headline).foregroundStyle(Color.love)
-                .frame(maxWidth: .infinity)
-                .card()
-            }
             if s.weapons && !s.over { weaponPicker(s) }
             VStack(spacing: 8) {
                 Text(verbatim: "Поле: \(Thoughts.pronoun)").font(.headline)
@@ -722,7 +714,7 @@ struct SeaBattleGame: View {
                 if !s.over { peekButton(game, peeking: peeking) }
             }
             .card()
-            myField(s)
+            myField(game, s)
             if s.over { newGame }
         }
         .sensoryFeedback(.impact(weight: .heavy), trigger: hits)
@@ -795,7 +787,7 @@ struct SeaBattleGame: View {
         }
     }
 
-    private func myField(_ s: Sea.State) -> some View {
+    private func myField(_ game: PairSpace.Item, _ s: Sea.State) -> some View {
         VStack(spacing: 8) {
             Text("Твоё поле").font(.headline)
             SeaGrid(look: { i in
@@ -810,6 +802,13 @@ struct SeaBattleGame: View {
                 default: return .init(text: mine ? "💣" : s.spotted[1].contains(i) ? "👁" : "", fill: base)
                 }
             })
+            if let now = Sea.peek(game, rows, mine: false) {
+                Label {
+                    Text(verbatim: now && !s.over ? "\(Thoughts.pronoun) сейчас видит твои корабли" : "\(Thoughts.pronoun) подглядывал(а) в этой игре")
+                } icon: { Image(systemName: "eye.fill") }
+                .font(.headline).foregroundStyle(Color.love)
+                .frame(maxWidth: .infinity)
+            }
             if !s.spotted[1].isEmpty {
                 Text("👁 — эти клетки \(Thoughts.pronoun) узнал(а) из-за твоей мины").font(.caption2).foregroundStyle(.secondary)
             }
