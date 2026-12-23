@@ -804,9 +804,9 @@ struct SeaBattleGame: View {
             })
             if let now = Sea.peek(game, rows, mine: false) {
                 Label {
-                    Text(verbatim: now && !s.over ? "\(Thoughts.pronoun) сейчас видит твои корабли" : "\(Thoughts.pronoun) подглядывал(а) в этой игре")
+                    Text(verbatim: now && !s.over ? "\(Thoughts.pronoun) видит твои корабли" : "\(Thoughts.pronoun) подглядывал(а) в этой игре")
                 } icon: { Image(systemName: "eye.fill") }
-                .font(.headline).foregroundStyle(Color.love)
+                .font(.caption).foregroundStyle(Color.love)
                 .frame(maxWidth: .infinity)
             }
             if !s.spotted[1].isEmpty {
