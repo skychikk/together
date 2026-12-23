@@ -577,6 +577,14 @@ enum Sea {
     /// Приписка к полю: «этот телефон умеет показать, что за ним подглядывают». Старые версии её пропускают.
     static let peekTag = "|peek"
 
+    static func modeName(_ mode: String) -> String {
+        switch mode {
+        case "weapons": "С оружием"
+        case "strip": "На раздевание 🔥"
+        default: "Классика"
+        }
+    }
+
     /// Подглядывать можно, только если поле партнёра отправила версия, которая ему об этом скажет.
     static func canPeek(_ game: PairSpace.Item, _ rows: [PairSpace.Item]) -> Bool {
         TurnPlay.moves("play_seaxboard", of: game, in: rows).last { !$0.mine }?.title.hasSuffix(peekTag) == true
@@ -601,6 +609,8 @@ struct SeaBattleGame: View {
     @State private var error: String?
     @State private var draft: Sea.Board?
     @State private var weapon = "s"
+    /// Неначатая игра, вместо которой выбирают другой режим. Новая игра приходит с другим id — выбор закрывается сам.
+    @State private var switching: UUID?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -614,8 +624,13 @@ struct SeaBattleGame: View {
                   old.filter(\.theyWon).count + results.filter { $0.won == 1 }.count)
             if let game = games.max(by: { $0.created_ms < $1.created_ms }) {
                 let s = Sea.state(game, rows)
-                if s.boards[0] == nil {
-                    placement(game, weapons: s.weapons)
+                let waiting = s.boards[0] == nil || s.boards[1] == nil
+                Text(verbatim: "Режим: \(Sea.modeName(game.body))").font(.subheadline.weight(.bold)).frame(maxWidth: .infinity)
+                if waiting && switching == game.id {
+                    newGame
+                } else if s.boards[0] == nil {
+                    // .id: у новой игры своя расстановка, черновик создаётся заново в onAppear.
+                    placement(game, weapons: s.weapons).id(game.id)
                 } else if s.boards[1] == nil {
                     Text(verbatim: "Ждём, пока \(Thoughts.pronoun) расставит корабли…")
                         .font(.subheadline).foregroundStyle(.secondary).frame(maxWidth: .infinity).card()
@@ -623,6 +638,13 @@ struct SeaBattleGame: View {
                 } else {
                     battle(game, s)
                     if game.body == "strip" { HotGames.SeaStripCard(state: s) }
+                }
+                if waiting {
+                    Button { switching = switching == game.id ? nil : game.id } label: {
+                        Label(switching == game.id ? "Оставить этот режим" : "Выбрать другой режим",
+                              systemImage: switching == game.id ? "arrow.uturn.backward" : "arrow.left.arrow.right").wideButton()
+                    }
+                    .buttonStyle(CuteButtonStyle())
                 }
                 StakeCard(game: game, rows: $rows, error: $error, over: s.over, iWon: s.won.map { $0 == 0 })
             } else {
