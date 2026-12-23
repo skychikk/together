@@ -576,6 +576,8 @@ enum Sea {
 
     /// Приписка к полю: «этот телефон умеет показать, что за ним подглядывают». Старые версии её пропускают.
     static let peekTag = "|peek"
+    /// «Использовать читы» в «Мой профиль» → «⋯»: подглядывать во всех играх, партнёр это видит.
+    static let cheatKey = "sea.cheats"
 
     static func modeName(_ mode: String) -> String {
         switch mode {
@@ -611,6 +613,7 @@ struct SeaBattleGame: View {
     @State private var weapon = "s"
     /// Неначатая игра, вместо которой выбирают другой режим. Новая игра приходит с другим id — выбор закрывается сам.
     @State private var switching: UUID?
+    @AppStorage(Sea.cheatKey, store: Store.defaults) private var cheats = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -716,7 +719,7 @@ struct SeaBattleGame: View {
         let hits = s.fire.map { $0.values.filter { $0 == .hit }.count }
         let misses = s.fire.map { $0.values.filter { $0 != .hit }.count }
         // Корабли открываются только после того, как запись «подглядывает» дошла до сервера: партнёр её увидит.
-        let peeking = !s.over && Sea.canPeek(game, rows) && Sea.peek(game, rows, mine: true) == true
+        let peeking = cheats && !s.over && Sea.canPeek(game, rows) && Sea.peek(game, rows, mine: true) == true
         return VStack(spacing: 14) {
             let text = s.won == 0 ? "Ты победил(а)! 🎉" : s.won == 1 ? "\(Thoughts.pronoun) победил(а) 😏"
                 : s.myTurn ? "Твой ход — жми на клетку" : "Стреляет \(Thoughts.pronoun)…"
@@ -733,32 +736,38 @@ struct SeaBattleGame: View {
             VStack(spacing: 8) {
                 Text(verbatim: "Поле: \(Thoughts.pronoun)").font(.headline)
                 SeaGrid(look: { i in enemyCell(i, s, peeking: peeking) }, tap: s.myTurn ? { i in shoot(i, game, s) } : nil)
-                if !s.over { peekButton(game, peeking: peeking) }
+                if !s.over { cheatNote(game) }
             }
             .card()
             myField(game, s)
             if s.over { newGame }
         }
+        .task(id: "\(game.id)|\(cheats)|\(Sea.canPeek(game, rows))|\(s.over)") { await syncCheats(game, over: s.over) }
         .sensoryFeedback(.impact(weight: .heavy), trigger: hits)
         .sensoryFeedback(.impact(weight: .light), trigger: misses)
         .sensoryFeedback(.success, trigger: s.won == 0)
     }
 
-    @ViewBuilder private func peekButton(_ game: PairSpace.Item, peeking: Bool) -> some View {
-        if Sea.canPeek(game, rows) {
-            Button {
-                act($rows, $error) {
-                    let pair = try TurnPlay.pair
-                    try await PairSpace.send("play_seaxpeek", title: peeking ? "off" : "on", body: game.id.uuidString,
-                                             id: PairSpace.slot("seaxpeek.\(game.id.uuidString)", in: pair), pair: pair)
-                }
-            } label: { Label(peeking ? "Больше не подглядывать" : "Подглядеть", systemImage: peeking ? "eye.slash.fill" : "eye.fill").wideButton() }
-            .buttonStyle(CuteButtonStyle())
-            Text(verbatim: "\(Thoughts.pronoun) увидит, что ты подглядываешь")
-                .font(.caption).foregroundStyle(.secondary)
-        } else {
-            Text(verbatim: "Подглядывать можно, когда у вас обоих v42: начните новую игру после обновления")
+    /// Читы включаются в «Мой профиль» → «⋯». Здесь только подпись, партнёр видит свою под своим полем.
+    @ViewBuilder private func cheatNote(_ game: PairSpace.Item) -> some View {
+        if cheats {
+            Text(verbatim: Sea.canPeek(game, rows) ? "Читы включены. \(Thoughts.pronoun) видит, что ты подглядываешь"
+                 : "Читы сработают в новой игре, когда у вас обоих будет v42 или новее")
                 .font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+        }
+    }
+
+    /// Доводит запись «подглядывает» до выбора в профиле. Нет сети — пробует снова, корабли до этого закрыты.
+    private func syncCheats(_ game: PairSpace.Item, over: Bool) async {
+        guard !over, Sea.canPeek(game, rows), (Sea.peek(game, rows, mine: true) == true) != cheats else { return }
+        while !Task.isCancelled {
+            do {
+                let pair = try TurnPlay.pair
+                try await PairSpace.send("play_seaxpeek", title: cheats ? "on" : "off", body: game.id.uuidString,
+                                         id: PairSpace.slot("seaxpeek.\(game.id.uuidString)", in: pair), pair: pair)
+                if let fresh = await TurnPlay.rows() { rows = fresh }
+                return
+            } catch { try? await Task.sleep(for: .seconds(5)) }
         }
     }
 

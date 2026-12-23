@@ -885,6 +885,7 @@ struct PairProfile: View {
     @State private var loading = false
     @State private var photoError = false
     @State private var showAccount = false
+    @AppStorage(Sea.cheatKey, store: Store.defaults) private var cheats = false
 
     var body: some View {
         NavigationStack {
@@ -931,7 +932,17 @@ struct PairProfile: View {
             .navigationBarTitleDisplayMode(.inline)
             .navigationTitle(firstRun ? "" : "Мой профиль")
             .toolbar {
-                if !firstRun { Button("Готово") { dismiss() } }
+                if !firstRun {
+                    ToolbarItem(placement: .topBarLeading) {
+                        Menu {
+                            Section("Морской бой: видно корабли партнёра. Партнёр увидит, что ты подглядываешь") {
+                                Toggle("Использовать читы", isOn: $cheats)
+                            }
+                        } label: { Image(systemName: "ellipsis") }
+                        .accessibilityLabel("Ещё")
+                    }
+                    ToolbarItem(placement: .topBarTrailing) { Button("Готово") { dismiss() } }
+                }
             }
             .sheet(isPresented: $showAccount) { TogetherAccountView() }
             .onAppear { name = savedName; avatar = savedAvatar }
